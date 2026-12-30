@@ -30,3 +30,8 @@ Thumbs.db
 ## Exported Artifacts
 *.pdf
 *.xlsx
+
+## Frontend / Node
+node_modules/
+frontend/dist/
+*.tsbuildinfo
