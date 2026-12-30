@@ -515,7 +515,7 @@ export default function App() {
         </div>
         <PlanningIllustration/>
       </section>
-      <div id="loan-planner" className="scroll-mt-24 mt-6 mb-4 flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-[25px] leading-tight font-extrabold tracking-[-.035em]">{tr('360° Loan Analysis', 'تحليل القرض 360°')}</h2><p className="mt-1.5 text-sm font-semibold text-muted">{tr('Model a loan against your real finances and analyze the outcome.', 'حلّل القرض بناءً على وضعك المالي الحقيقي وافهم النتيجة.')}</p></div><span className="hidden items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-extrabold text-accent sm:inline-flex"><span className="size-1.5 rounded-full bg-[#369367]"/>{tr('EGYPT · EGP', 'مصر · ج.م')}</span></div>
+      <div id="loan-planner" className="scroll-mt-24 mt-6 mb-4 flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-[25px] leading-tight font-extrabold tracking-[-.035em]">{tr('360° Loan Analysis', 'تحليل القرض 360°')}</h2><p className="mt-1.5 text-sm font-semibold text-muted">{tr('Model a loan against your real finances and analyze the outcome.', 'حلّل القرض بناءً على وضعك المالي الحقيقي وافهم النتيجة.')}</p></div></div>
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.19fr)_minmax(0,1fr)]">
         <form onSubmit={analyze} onInvalidCapture={e => {
           const field = e.target as HTMLElement
@@ -750,7 +750,7 @@ export default function App() {
       </nav>
     </aside>
     <header className="sticky top-0 z-10 border-b border-line/80 bg-surface/88 backdrop-blur-md transition-colors">
-      <div className="flex min-h-[72px] w-full items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-10">
+      <div className="mx-auto flex min-h-[72px] w-full max-w-[1600px] items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-10">
         <div className="flex min-w-0 items-center gap-3">
           <button type="button" className={`${button} px-2.5 xl:hidden`} aria-label={tr('Open navigation', 'فتح التنقل')} aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon name="menu"/></button>
           <button type="button" className="flex shrink-0 items-center rounded-xl py-1 transition duration-200 hover:opacity-95 motion-safe:hover:scale-[1.02]" onClick={() => go('analyze')} aria-label="LoanLens"><img src={theme === 'dark' ? '/logo-dark.png' : '/logo-light.png'} alt="LoanLens — Analyze • Plan • Borrow Smart" className="h-9 w-auto object-contain select-none sm:h-10" draggable={false}/></button>
@@ -766,7 +766,7 @@ export default function App() {
         </div>
       </div>
     </header>
-    <main id="main-content" className="w-full px-4 py-6 sm:px-6 lg:px-10 lg:py-7">
+    <main id="main-content" className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-6 lg:px-10 lg:py-7">
       {notice && <div role={notice.error ? 'alert' : 'status'} className={`mb-4 flex items-center justify-between gap-3 rounded-2xl border px-4 py-0.5 text-sm font-bold shadow-[0_6px_18px_var(--ll-card-shadow)] motion-safe:animate-pop-in ${notice.error ? 'border-danger-border bg-danger-bg text-danger-text' : 'border-mint-border bg-mint text-[var(--ll-accent-text)]'}`}><span>{notice.text}</span><button className="grid size-11 shrink-0 place-items-center rounded-lg" aria-label={tr('Dismiss message', 'إغلاق الرسالة')} onClick={() => setNotice(null)}><Icon name="cross" size={17}/></button></div>}
       <div key={page} className={page === 'analyze' ? undefined : 'motion-safe:animate-arrive'}>
         {page === 'analyze' ? analysisView() : page === 'tools' ? toolView() : page === 'market' ? marketView() : page === 'scenarios' ? savedView() : page === 'advisor' ? advisorView() : page === 'admin' ? adminView() : page === 'profile' ? profileView() : authView()}
