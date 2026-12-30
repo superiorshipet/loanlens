@@ -65,6 +65,12 @@ const localResult = (loan: Data, profile: Data) => {
 }
 const draftLoan = Object.fromEntries(loanFields.map(f => [f.key, f.initial]))
 const draftProfile = Object.fromEntries(profileFields.map(f => [f.key, f.initial]))
+const loanPresets = [
+  { id: 'car', en: 'Car loan', ar: 'قرض سيارة', loan: { principal: 450000, tenorMonths: 60, annualInterestRatePercentage: 22 } },
+  { id: 'home', en: 'Home setup', ar: 'تجهيز شقة', loan: { principal: 200000, tenorMonths: 36, annualInterestRatePercentage: 19.5 } },
+  { id: 'cash', en: 'Personal cash', ar: 'قرض شخصي', loan: { principal: 100000, tenorMonths: 24, annualInterestRatePercentage: 21 } },
+  { id: 'edu', en: 'Education', ar: 'تعليم ودراسة', loan: { principal: 75000, tenorMonths: 18, annualInterestRatePercentage: 18 } },
+] as const
 const initialDebt = { debtName: '', remainingPrincipal: '', monthlyInstallment: '', remainingMonths: '', earlySettlementFeePercentage: '' }
 const localTools = ['calculate', 'affordability', 'borrowing-capacity', 'rate-sensitivity']
 
@@ -506,6 +512,21 @@ export default function App() {
 
   function analysisView() {
     const hasLoanBasics = Boolean(loan.principal !== '' && loan.tenorMonths !== '' && loan.annualInterestRatePercentage !== '')
+    const applyPreset = (preset: typeof loanPresets[number]['loan']) => {
+      const next = { ...loan, ...preset }
+      setLoan(next)
+      setSubmitted(null)
+      setErrors({})
+      if (validateProfile(profile)) {
+        setAnalysisTab('loan')
+        setReport(localResult(next, profile))
+        setNotice({ text: tr('Loan example loaded and analyzed against your financial profile.', 'تم تحميل مثال القرض وتحليله بناءً على ملفك المالي.'), error: false })
+      } else {
+        setAnalysisTab('profile')
+        setReport(null)
+        setNotice({ text: tr('Loan example loaded. Complete your financial profile to analyze it with your real numbers.', 'تم تحميل مثال القرض. أكمل بيانات ملفك المالي لتحليله بناءً على أرقامك الحقيقية.'), error: false })
+      }
+    }
     return <>
       <section className="grid items-center gap-3 overflow-hidden rounded-[32px] border border-[var(--ll-hero-border)] bg-[linear-gradient(112deg,var(--ll-hero-from)_0%,var(--ll-hero-mid)_55%,var(--ll-hero-to)_100%)] px-6 py-7 shadow-[0_14px_38px_var(--ll-card-shadow)] sm:px-8 sm:py-8 md:grid-cols-[minmax(0,1.18fr)_minmax(0,1fr)] md:py-5 xl:px-10">
         <div className="max-w-[570px] py-1 motion-safe:animate-arrive">
@@ -516,6 +537,10 @@ export default function App() {
         <PlanningIllustration/>
       </section>
       <div id="loan-planner" className="scroll-mt-24 mt-6 mb-4 flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-[25px] leading-tight font-extrabold tracking-[-.035em]">{tr('360° Loan Analysis', 'تحليل القرض 360°')}</h2><p className="mt-1.5 text-sm font-semibold text-muted">{tr('Model a loan against your real finances and analyze the outcome.', 'حلّل القرض بناءً على وضعك المالي الحقيقي وافهم النتيجة.')}</p></div></div>
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <span className="text-xs font-extrabold text-muted">{tr('Quick loan examples:', 'أمثلة سريعة للقروض:')}</span>
+        {loanPresets.map(p => <button key={p.id} type="button" onClick={() => applyPreset(p.loan)} className="inline-flex min-h-9 items-center rounded-full border border-line bg-surface px-3.5 text-xs font-extrabold text-ink transition duration-200 hover:border-accent/60 hover:bg-mint-hover hover:text-accent motion-safe:hover:-translate-y-0.5">{tr(p.en, p.ar)}</button>)}
+      </div>
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.19fr)_minmax(0,1fr)]">
         <form onSubmit={analyze} onInvalidCapture={e => {
           const field = e.target as HTMLElement
