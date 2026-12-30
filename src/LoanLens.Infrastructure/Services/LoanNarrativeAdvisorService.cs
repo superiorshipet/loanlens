@@ -41,9 +41,7 @@ public class LoanNarrativeAdvisorService : ILoanNarrativeAdvisor
     {
         ArgumentNullException.ThrowIfNull(report);
 
-        var isAr = LoanLensLanguage.IsArabic(language)
-                || LoanLensLanguage.ContainsArabic(customQuestion)
-                || LoanLensLanguage.ContainsArabic(customerName);
+        var isAr = LoanLensLanguage.IsArabic(language);
 
         BankRatesSummaryDto? marketRates = null;
         try
@@ -266,12 +264,13 @@ public class LoanNarrativeAdvisorService : ILoanNarrativeAdvisor
                 "مهمتك صياغة استشارة مالية إنسانية، واقعية، شديدة الشفافية والعمق بناءً على التقرير المالي الرقمي المقدم.\n" +
                 "قواعد صارمة وإلزامية:\n" +
                 "1. اللغة: يجب أن تكون الإجابة بجميع حقولها بنسبة 100% باللغة العربية الفصحى السليمة، وممنوع منعاً باتاً استخدام أو خلط أي كلمات أو مصطلحات أو حروف باللغة الإنجليزية في أي حقل.\n" +
-                "2. إذا طرح العميل سؤالاً محدداً، يجب الإجابة عليه بوضوح وتفصيل ودقة مصرفية داخل الملخص وخطة العمل.\n" +
+                "2. إذا طرح العميل سؤالاً محدداً، يجب وضع إجابة مباشرة وواضحة ومحددة على سؤاله داخل الحقل directQuestionAnswer أولاً، ثم كتابة الملخص الشامل وخطة العمل.\n" +
                 "3. لا تقم أبداً بحساب أو تغيير أي أرقام؛ الأرقام المقدمة محسوبة بدقة برمجية قطعية، دورك هو شرح دلالتها ومخاطرها.\n" +
                 "4. راعي معايير البنك المركزي المصري (حد الـ 50% DTI)، وأثر القروض متناقصة الفائدة مقارنة بالفائدة الثابتة، وغرامات السداد المعجل.\n" +
                 "5. أجب دائماً بهيئة JSON صالح تماماً يحتوي حصراً على الحقول التالية:\n" +
                 "{\n" +
-                "  \"executiveSummary\": \"ملخص تحليلي وافي وشامل باللغة العربية من فقرتين إلى 3 فقرات يوضح القرار المالي النهائي ويجيب على تساؤل العميل بالتحديد ولماذا يناسبه أو يهدده القرض\",\n" +
+                "  \"directQuestionAnswer\": \"إذا طرح العميل سؤالاً محدداً، اكتب هنا إجابة مباشرة وواضحة ووافية على سؤاله تحديداً باللغة العربية (أو null إذا لم يطرح سؤالاً)\",\n" +
+                "  \"executiveSummary\": \"ملخص تحليلي وافي وشامل باللغة العربية من فقرتين إلى 3 فقرات يوضح القرار المالي النهائي ولماذا يناسبه أو يهدده القرض\",\n" +
                 "  \"keyStrengths\": [\"نقاط القوة والأمان المالي لدى العميل باللغة العربية\"],\n" +
                 "  \"vulnerabilitiesAndWarnings\": [\"نقاط الضعف والمخاطر الحرجة التي تهدد بتعثره باللغة العربية\"],\n" +
                 "  \"actionPlanSteps\": [\"خطوات عملية مرتبة زمنياً ينبغي للعميل اتخاذها باللغة العربية\"],\n" +
@@ -351,12 +350,13 @@ public class LoanNarrativeAdvisorService : ILoanNarrativeAdvisor
                 "Your objective is to craft an empathetic, deeply insightful, transparent, and actionable narrative advisory report based on the deterministic financial figures provided.\n" +
                 "Strict Rules:\n" +
                 "1. Language: All fields in the response must be strictly 100% in professional English without mixing any Arabic or other language words.\n" +
-                "2. If the client asked a specific question, answer it directly and comprehensively within the executiveSummary and actionPlanSteps.\n" +
+                "2. If the client asked a specific question, answer it directly and clearly in the standalone directQuestionAnswer field first, then provide the overall executiveSummary and actionPlanSteps.\n" +
                 "3. NEVER recalculate or alter numbers. All numbers are computed deterministically; explain their meaning, risks, and trade-offs.\n" +
                 "4. Reference CBE 50% DTI guidelines, reducing vs flat rate implications, early settlement fees, and emergency runway buffers.\n" +
                 "5. Respond strictly with valid JSON conforming to this schema:\n" +
                 "{\n" +
-                "  \"executiveSummary\": \"Comprehensive 2-3 paragraph executive summary explaining the verdict and answering the client's questions\",\n" +
+                "  \"directQuestionAnswer\": \"If the client asked a specific question, provide a direct, clear standalone answer to that exact question in English (or null if no question was asked)\",\n" +
+                "  \"executiveSummary\": \"Comprehensive 2-3 paragraph executive summary explaining the overall verdict\",\n" +
                 "  \"keyStrengths\": [\"Financial safety factors protecting the borrower in English\"],\n" +
                 "  \"vulnerabilitiesAndWarnings\": [\"Critical risks that could trigger loan default in English\"],\n" +
                 "  \"actionPlanSteps\": [\"Sequential concrete action steps the borrower should take in English\"],\n" +
@@ -479,6 +479,9 @@ public class LoanNarrativeAdvisorService : ILoanNarrativeAdvisor
 
                 if (root.ValueKind == JsonValueKind.Object)
                 {
+                    var directAnswer = root.TryGetProperty("directQuestionAnswer", out var da) && da.ValueKind == JsonValueKind.String
+                        ? da.GetString()
+                        : null;
                     var summary = root.TryGetProperty("executiveSummary", out var s) ? s.GetString() ?? "" : "";
                     var insight = root.TryGetProperty("egyptianMarketInsight", out var emi) ? emi.GetString() ?? "" : "";
                     var disclaimer = root.TryGetProperty("disclaimer", out var d) ? d.GetString() ?? "" : "";
@@ -497,7 +500,8 @@ public class LoanNarrativeAdvisorService : ILoanNarrativeAdvisor
                             EgyptianMarketInsight: insight,
                             Disclaimer: disclaimer,
                             ModelUsed: modelUsed,
-                            GeneratedAtUtc: DateTime.UtcNow
+                            GeneratedAtUtc: DateTime.UtcNow,
+                            DirectQuestionAnswer: string.IsNullOrWhiteSpace(directAnswer) ? null : directAnswer
                         );
                     }
                 }

@@ -8,4 +8,5 @@ public record LoanNarrativeAdvice(
     string EgyptianMarketInsight,
     string Disclaimer,
     string ModelUsed,
-    DateTime GeneratedAtUtc);
+    DateTime GeneratedAtUtc,
+    string? DirectQuestionAnswer = null);
