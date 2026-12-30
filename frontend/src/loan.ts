@@ -5,25 +5,25 @@ export type Field = { key: string; label: [string, string]; initial?: string | n
 
 // 2. Loan input fields matching LoanInputDto validation rules in LoanLens.Application
 export const loanFields: Field[] = [
-  {key:'principal', label:['Loan amount', 'مبلغ القرض'], unit:'EGP', initial:250000, min:.01, required:true},
-  {key:'tenorMonths', label:['Loan tenure', 'مدة القرض'], unit:'mo', initial:48, min:1, max:360, step:1, required:true},
-  {key:'annualInterestRatePercentage', label:['Annual interest rate', 'الفائدة السنوية'], unit:'%', initial:18.5, min:0, max:150, required:true},
+  {key:'principal', label:['Loan amount', 'مبلغ القرض'], unit:'EGP', initial:'', min:.01, required:true},
+  {key:'tenorMonths', label:['Loan tenure', 'مدة القرض'], unit:'mo', initial:'', min:1, max:360, step:1, required:true},
+  {key:'annualInterestRatePercentage', label:['Annual interest rate', 'الفائدة السنوية'], unit:'%', initial:'', min:0, max:150, required:true},
   {key:'calculationMethod', label:['Interest method', 'طريقة حساب الفائدة'], options:['Reducing','Flat'], initial:'Reducing'},
   {key:'rateType', label:['Rate type', 'نوع سعر الفائدة'], options:['Fixed','Variable'], initial:'Fixed'},
-  {key:'adminFeePercentage', label:['Administrative fee', 'المصاريف الإدارية'], unit:'%', initial:0, min:0, max:25},
-  {key:'earlyRepaymentFeePercentage', label:['Early repayment fee', 'رسوم السداد المبكر'], unit:'%', initial:3, min:0, max:15},
-  {key:'latePaymentPenaltyPercentage', label:['Late payment penalty', 'غرامة التأخير'], unit:'%', initial:2, min:0, max:25},
+  {key:'adminFeePercentage', label:['Administrative fee', 'المصاريف الإدارية'], unit:'%', initial:'', min:0, max:25},
+  {key:'earlyRepaymentFeePercentage', label:['Early repayment fee', 'رسوم السداد المبكر'], unit:'%', initial:'', min:0, max:15},
+  {key:'latePaymentPenaltyPercentage', label:['Late payment penalty', 'غرامة التأخير'], unit:'%', initial:'', min:0, max:25},
 ]
 // 3. Borrower financial profile fields matching UserProfileDto and extended RegisterRequestDto
 export const profileFields: Field[] = [
-  {key:'monthlyIncome', label:['Monthly income', 'الدخل الشهري'], unit:'EGP', initial:34000, min:0, required:true},
-  {key:'secondaryIncome', label:['Secondary income', 'الدخل الإضافي'], unit:'EGP', initial:0, min:0},
+  {key:'monthlyIncome', label:['Monthly income', 'الدخل الشهري'], unit:'EGP', initial:'', min:0, required:true},
+  {key:'secondaryIncome', label:['Secondary income', 'الدخل الإضافي'], unit:'EGP', initial:'', min:0},
   {key:'stability', label:['Income stability', 'استقرار الدخل'], options:['StableEmployed','Freelance','BusinessOwner'], initial:'StableEmployed', required:true},
-  {key:'fixedMonthlyExpenses', label:['Fixed monthly expenses', 'النفقات الشهرية الثابتة'], unit:'EGP', initial:12000, min:0, required:true},
-  {key:'currentMonthlyInstallments', label:['Current monthly installments', 'الأقساط الشهرية الحالية'], unit:'EGP', initial:2200, min:0, required:true},
-  {key:'savings', label:['Savings', 'المدخرات'], unit:'EGP', initial:90000, min:0, required:true},
-  {key:'dependentsCount', label:['Number of dependents', 'عدد المعالين'], initial:1, min:0, step:1, required:true},
-  {key:'age', label:['Age', 'السن'], initial:32, min:18, max:85, step:1, required:true},
+  {key:'fixedMonthlyExpenses', label:['Fixed monthly expenses', 'النفقات الشهرية الثابتة'], unit:'EGP', initial:'', min:0, required:true},
+  {key:'currentMonthlyInstallments', label:['Current monthly installments', 'الأقساط الشهرية الحالية'], unit:'EGP', initial:'', min:0, required:true},
+  {key:'savings', label:['Savings', 'المدخرات'], unit:'EGP', initial:'', min:0, required:true},
+  {key:'dependentsCount', label:['Number of dependents', 'عدد المعالين'], initial:'', min:0, step:1, required:true},
+  {key:'age', label:['Age', 'السن'], initial:'', min:18, max:85, step:1, required:true},
   {key:'hasHealthInsurance', label:['Has health insurance', 'لديه تأمين صحي'], type:'checkbox', initial:false},
 ]
 // 4. Optional tunable Monte Carlo simulation parameters

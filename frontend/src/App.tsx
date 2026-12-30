@@ -65,13 +65,7 @@ const localResult = (loan: Data, profile: Data) => {
 }
 const draftLoan = Object.fromEntries(loanFields.map(f => [f.key, f.initial]))
 const draftProfile = Object.fromEntries(profileFields.map(f => [f.key, f.initial]))
-const loanPresets = [
-  { id: 'car', en: 'Car loan', ar: 'قرض سيارة', loan: { principal: 450000, tenorMonths: 60, annualInterestRatePercentage: 22 } },
-  { id: 'home', en: 'Home setup', ar: 'تجهيز شقة', loan: { principal: 200000, tenorMonths: 36, annualInterestRatePercentage: 19.5 } },
-  { id: 'cash', en: 'Personal cash', ar: 'قرض شخصي', loan: { principal: 100000, tenorMonths: 24, annualInterestRatePercentage: 21 } },
-  { id: 'edu', en: 'Education', ar: 'تعليم ودراسة', loan: { principal: 75000, tenorMonths: 18, annualInterestRatePercentage: 18 } },
-] as const
-const initialDebt = { debtName: '', remainingPrincipal: '', monthlyInstallment: '', remainingMonths: '', earlySettlementFeePercentage: 3 }
+const initialDebt = { debtName: '', remainingPrincipal: '', monthlyInstallment: '', remainingMonths: '', earlySettlementFeePercentage: '' }
 const localTools = ['calculate', 'affordability', 'borrowing-capacity', 'rate-sensitivity']
 
 // 5. Editorial animated hero illustration drawn with crisp inline SVG vectors
@@ -237,8 +231,8 @@ export default function App() {
   const [options, setOptions] = useState<Data>({ iterations: 5000 })
   const [analysisTab, setAnalysisTab] = useState('loan')
   const [reportTab, setReportTab] = useState('overview')
-  const [report, setReport] = useState<Data>(() => localResult(draftLoan, draftProfile))
-  const [isSample, setIsSample] = useState(true)
+  const [report, setReport] = useState<Data | null>(null)
+  const [isSample, setIsSample] = useState(false)
   const [submitted, setSubmitted] = useState<Data | null>(null)
   const [session, setSession] = useState<Data | null>(() => { try { return JSON.parse(sessionStorage.getItem('loanlens.session') || 'null') } catch { return null } })
   const activeSession = session && Date.parse(session.expiresAt) > Date.now() ? session : null
@@ -253,9 +247,9 @@ export default function App() {
   const [tool, setTool] = useState('')
   const [toolResult, setToolResult] = useState<Data | null>(null)
   const [toolLocal, setToolLocal] = useState(false)
-  const [target, setTarget] = useState<Data>({targetInterestRatePercentage: 18.5, targetTenorMonths: 48, annualInterestRatePercentage: 18.5, tenorMonths: 48, adminFeePercentage: 1.5, calculationMethod: 'Reducing'})
+  const [target, setTarget] = useState<Data>({targetInterestRatePercentage: '', targetTenorMonths: '', annualInterestRatePercentage: '', tenorMonths: '', adminFeePercentage: '', calculationMethod: 'Reducing'})
   const [debts, setDebts] = useState<Data[]>([])
-  const [loanB, setLoanB] = useState<Data>({...draftLoan, principal: 200000})
+  const [loanB, setLoanB] = useState<Data>({...draftLoan})
   const [profileB, setProfileB] = useState<Data>(draftProfile)
   const [marketTab, setMarketTab] = useState('rates')
   const [marketData, setMarketData] = useState<Data | null>(null)
@@ -323,6 +317,14 @@ export default function App() {
   }
   const noIncome = (p: Data) => Number(p.monthlyIncome || 0) + Number(p.secondaryIncome || 0) <= 0
   function validateProfile(p: Data, prefix = 'profile.') {
+    const requiredKeys = ['monthlyIncome', 'fixedMonthlyExpenses', 'currentMonthlyInstallments', 'savings', 'dependentsCount', 'age']
+    const missing = requiredKeys.filter(k => p[k] === '' || p[k] === null || p[k] === undefined)
+    if (missing.length > 0) {
+      const msg = tr('Please enter your financial details first so the analysis is based on your real situation.', 'من فضلك أدخل بياناتك المالية أولاً علشان التحليل يكون مبني على وضعك الحقيقي.')
+      setErrors(Object.fromEntries(missing.map(k => [`${prefix}${k}`, [tr('Required', 'مطلوب')]])))
+      setNotice({ text: msg, error: true })
+      return false
+    }
     if (!noIncome(p)) return true
     const message = tr('Combined income must be greater than zero.', 'يجب أن يكون إجمالي الدخل أكبر من صفر.')
     setErrors({[`${prefix}monthlyIncome`]: [message]})
@@ -351,7 +353,21 @@ export default function App() {
         ...Object.fromEntries(profileFields.map(f => [f.key, data[f.key] ?? (f.type === 'checkbox' ? false : '')]))
       })
       setAvatarDraft(undefined)
-      if (autofill) setProfile(previous => ({...previous, ...Object.fromEntries(profileFields.filter(f => data[f.key] != null || data.profile?.[f.key] != null).map(f => [f.key, data[f.key] ?? data.profile[f.key]]))}))
+      const savedEntries = Object.fromEntries(
+        profileFields
+          .filter(f => data[f.key] != null || data.profile?.[f.key] != null)
+          .map(f => [f.key, data[f.key] ?? data.profile[f.key]])
+      )
+      if (Object.keys(savedEntries).length > 0) {
+        setProfile(previous => {
+          if (autofill) return { ...previous, ...savedEntries }
+          const next = { ...previous }
+          for (const [k, v] of Object.entries(savedEntries)) {
+            if (next[k] === '' || next[k] == null || next[k] === false) next[k] = v
+          }
+          return next
+        })
+      }
     })
   }
   function loadMarket(tab = marketTab) { void run('market', async () => setMarketData(await api(tab === 'rates' ? '/api/market-rates' : '/api/loans/catalog'))) }
@@ -440,9 +456,9 @@ export default function App() {
   const advanceOptions = () => <details className="rounded-xl border border-line p-3" open={Object.keys(errors).some(k => /montecarlo|options|iterations/i.test(k)) || undefined}><summary className="min-h-11 content-center text-sm font-extrabold">{tr('Advanced simulation settings', 'إعدادات المحاكاة المتقدمة')}</summary><Fields fields={optionFields} values={options} set={setOptions} lang={lang} errors={errors} prefix={page === 'analyze' ? 'monteCarloOptions.' : 'options.'}/></details>
   const currency = tr('EGP', 'ج.م')
   const amount = (v: Data | number | undefined) => typeof v === 'number' && Number.isFinite(v) ? fmt(v, lang, 0) : '—'
-  const schedule = report.amortizationSchedule || {}
-  const affordability = report.affordability || {}
-  const risk = report.riskEvaluation || {}
+  const schedule = report?.amortizationSchedule || {}
+  const affordability = report?.affordability || {}
+  const risk = report?.riskEvaluation || {}
   const score = Number(risk.totalRiskScore)
   const dti = Number(affordability.dtiPercentage)
   const reportTabs = [['overview', tr('Overview', 'نظرة عامة')], ['amortizationSchedule', tr('Schedule', 'جدول السداد')], ['riskEvaluation', tr('Risk', 'المخاطر')], ['affordability', tr('DTI', 'القدرة على السداد')], ['recommendation', tr('Advice', 'التوصيات')], ['stressTest', tr('Stress', 'الضغط')], ['monteCarlo', 'Monte Carlo'], ['aiNarrative', 'AI']]
@@ -489,28 +505,17 @@ export default function App() {
   }
 
   function analysisView() {
-    const applyPreset = (preset: typeof loanPresets[number]['loan']) => {
-      const next = {...loan, ...preset}
-      setLoan(next)
-      setAnalysisTab('loan')
-      setReport(localResult(next, profile))
-      setIsSample(true)
-      setSubmitted(null)
-    }
+    const hasLoanBasics = Boolean(loan.principal !== '' && loan.tenorMonths !== '' && loan.annualInterestRatePercentage !== '')
     return <>
       <section className="grid items-center gap-3 overflow-hidden rounded-[32px] border border-[var(--ll-hero-border)] bg-[linear-gradient(112deg,var(--ll-hero-from)_0%,var(--ll-hero-mid)_55%,var(--ll-hero-to)_100%)] px-6 py-7 shadow-[0_14px_38px_var(--ll-card-shadow)] sm:px-8 sm:py-8 md:grid-cols-[minmax(0,1.18fr)_minmax(0,1fr)] md:py-5 xl:px-10">
         <div className="max-w-[570px] py-1 motion-safe:animate-arrive"><div className="inline-flex items-center gap-2 rounded-full border border-mint-border bg-surface/85 px-3 py-1.5 text-sm font-extrabold text-accent shadow-[0_2px_10px_var(--ll-card-shadow)] backdrop-blur-sm"><Icon name="spark" size={15}/>{tr('A little clarity before you borrow', 'صورة أوضح قبل الاقتراض')}</div>
           <h1 className="mt-3 text-[clamp(2rem,4.25vw,3.6rem)] leading-[1.08] font-extrabold tracking-[-.055em] rtl:tracking-normal">{tr('What would this', 'كم سيكلّفني')}<br/><span className="text-[var(--ll-accent-soft)]">{tr('loan really cost?', 'هذا القرض فعلاً؟')}</span></h1>
-          <p className="mt-3 max-w-[440px] text-sm leading-relaxed font-semibold text-[var(--ll-hero-sub)] sm:text-[15px]">{tr('Try different loan terms and see what you’d pay each month, what you’d pay in interest, and how the loan could fit your budget.', 'جرّب شروطاً مختلفة واعرف قسطك الشهري، وإجمالي الفائدة، ومدى ملاءمة القرض لميزانيتك.')}</p>
+          <p className="mt-3 max-w-[440px] text-sm leading-relaxed font-semibold text-[var(--ll-hero-sub)] sm:text-[15px]">{tr('Enter your loan terms and personal finances to see what you’d pay each month, what you’d pay in interest, and how the loan fits your real budget.', 'أدخل شروط القرض وبياناتك المالية الحقيقية علشان تعرف قسطك الشهري، وإجمالي الفائدة، ومدى ملاءمة القرض لميزانيتك.')}</p>
           <div className="mt-5 flex flex-wrap gap-2.5"><button type="button" className={primary} onClick={() => document.getElementById('loan-planner')?.scrollIntoView({behavior:'smooth', block:'start'})}><Icon name="calculator" size={17}/>{tr('Start calculating', 'ابدأ الحساب')}</button><button type="button" className={button} onClick={() => go('tools')}><Icon name="chart" size={17}/>{tr('Explore tools', 'استكشف الأدوات')}</button></div>
         </div>
         <PlanningIllustration/>
       </section>
-      <div id="loan-planner" className="scroll-mt-24 mt-6 mb-4 flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-[25px] leading-tight font-extrabold tracking-[-.035em]">{tr('360° Loan Analysis', 'تحليل القرض 360°')}</h2><p className="mt-1.5 text-sm font-semibold text-muted">{tr('Model a loan against your finances and analyze the outcome.', 'حلّل القرض بناءً على وضعك المالي وافهم النتيجة.')}</p></div><span className="hidden items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-extrabold text-accent sm:inline-flex"><span className="size-1.5 rounded-full bg-[#369367]"/>{tr('EGYPT · EGP', 'مصر · ج.م')}</span></div>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <span className="text-xs font-extrabold text-muted">{tr('Quick goals:', 'أهداف سريعة:')}</span>
-        {loanPresets.map(p => <button key={p.id} type="button" onClick={() => applyPreset(p.loan)} className="inline-flex min-h-9 items-center rounded-full border border-line bg-surface px-3.5 text-xs font-extrabold text-ink transition duration-200 hover:border-accent/60 hover:bg-mint-hover hover:text-accent motion-safe:hover:-translate-y-0.5">{tr(p.en, p.ar)}</button>)}
-      </div>
+      <div id="loan-planner" className="scroll-mt-24 mt-6 mb-4 flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-[25px] leading-tight font-extrabold tracking-[-.035em]">{tr('360° Loan Analysis', 'تحليل القرض 360°')}</h2><p className="mt-1.5 text-sm font-semibold text-muted">{tr('Model a loan against your real finances and analyze the outcome.', 'حلّل القرض بناءً على وضعك المالي الحقيقي وافهم النتيجة.')}</p></div><span className="hidden items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-extrabold text-accent sm:inline-flex"><span className="size-1.5 rounded-full bg-[#369367]"/>{tr('EGYPT · EGP', 'مصر · ج.م')}</span></div>
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.19fr)_minmax(0,1fr)]">
         <form onSubmit={analyze} onInvalidCapture={e => {
           const field = e.target as HTMLElement
@@ -523,18 +528,27 @@ export default function App() {
             if (parent instanceof HTMLDetailsElement) parent.open = true
           }
         }} className={`${panel} min-w-0 p-4 sm:p-5`}>
-          <BoxTitle icon="calculator" title={tr('Your loan details', 'بيانات قرضك')} sub={tr('Change the example or enter terms from your bank.', 'عدّل المثال أو أدخل شروط القرض من البنك.')}/>
+          <BoxTitle icon="calculator" title={tr('Your loan details', 'بيانات قرضك')} sub={tr('Enter the loan terms from your bank.', 'أدخل شروط القرض من البنك.')}/>
           <div className="my-4 flex flex-wrap gap-1 rounded-xl bg-surface-track p-1">{tab('loan', analysisTab, setAnalysisTab, tr('Loan details', 'بيانات القرض'))}{tab('profile', analysisTab, setAnalysisTab, tr('Financial profile', 'الملف المالي'))}</div>
           <div className="motion-safe:animate-arrive" data-analysis-section="loan" hidden={analysisTab !== 'loan'}>{loanInput()}<details className="mt-3 border-t border-line" open={Object.keys(errors).some(k => /adminFee|earlyRepayment|latePayment|customerName|customQuestion|monteCarlo/i.test(k)) || undefined}><summary className="min-h-11 content-center text-sm font-extrabold text-accent">{tr('Fees & advanced options', 'الرسوم والإعدادات المتقدمة')}</summary><div className="space-y-4 pb-3"><Fields fields={loanFields.slice(5)} values={loan} set={setLoan} lang={lang} errors={errors} prefix="loan."/><Fields fields={[{key:'customerName',label:['Customer name','اسم المقترض'],type:'text'}, {key:'customQuestion',label:['Question for the advisor','سؤال للمستشار'],type:'text'}, {key:'includeAiNarrative',label:['Include AI advice','أضف نصيحة المستشار الذكي'],type:'checkbox'}]} values={analysisExtras} set={setAnalysisExtras} lang={lang} errors={errors}/>{advanceOptions()}</div></details></div>
           <div className="motion-safe:animate-arrive" data-analysis-section="profile" hidden={analysisTab !== 'profile'}>{activeSession && <button type="button" disabled={!!busy} onClick={() => loadProfile(true)} className={`${button} mb-4`}>{tr('Fill from my profile', 'ملء من ملفي المالي')}</button>}{profileInput()}</div>
           <button className={`${primary} mt-4 w-full`} disabled={!!busy}>{busy === 'analysis' ? spinner : <Icon name="spark" size={17}/>} {busy === 'analysis' ? tr('Checking your numbers…', 'نراجع الأرقام…') : tr('See my loan analysis', 'اعرض تحليل قرضي')}</button>
         </form>
         <section className={`${panel} min-w-0 p-4 sm:p-5`} aria-busy={busy === 'analysis'}>
-          <BoxTitle icon="chart" title={tr('Analysis snapshot', 'ملخص التحليل')} sub={tr('Your repayment and risk at a glance.', 'نظرة سريعة على السداد والمخاطر.')} extra={<span className="rounded-full border border-mint-border/70 bg-mint-soft px-2.5 py-1 text-xs font-extrabold whitespace-nowrap text-accent">{isSample ? tr('Local preview', 'معاينة محلية') : tr('API report', 'تقرير الخادم')}</span>}/>
-          <div className="my-4 flex flex-wrap gap-1 rounded-xl bg-surface-track p-1">{reportTabs.slice(0, 3).map(([k, t]) => tab(k, reportTab, setReportTab, t))}<label className="sr-only" htmlFor="report-section">{tr('More report sections', 'أقسام التقرير الأخرى')}</label><select id="report-section" className="min-h-11 max-w-full rounded-lg bg-transparent px-2 text-sm font-extrabold text-muted" value={reportTabs.slice(3).some(([key]) => key === reportTab) ? reportTab : ''} onChange={e => setReportTab(e.target.value || 'overview')}><option value="">{tr('More', 'المزيد')}</option>{reportTabs.slice(3).map(([k,t]) => <option key={k} value={k}>{t}</option>)}</select></div>
-          {busy === 'analysis' && <div className="mb-4">{loading(analysisExtras.includeAiNarrative ? tr('Analyzing and preparing AI advice… this can take up to 30 seconds.', 'جارٍ التحليل وإعداد النصيحة… قد يستغرق ذلك حتى 30 ثانية.') : undefined)}</div>}
-          <div key={reportTab} className="min-w-0 motion-safe:animate-arrive">{reportTab === 'overview' ? overview() : report[reportTab] ? <Result data={report[reportTab]} lang={lang}/> : <p className="rounded-xl bg-canvas p-4 text-sm text-muted">{tr('This section requires a connected report with the relevant options enabled.', 'يتطلب هذا القسم تقريراً متصلاً بالخادم مع تفعيل الخيارات المناسبة.')}</p>}</div>
-          <div className="mt-4 flex flex-wrap gap-2"><button className={button} disabled={!!busy} onClick={save}>{busy === 'save' ? spinner : <Icon name="bookmark" size={16}/>} {tr('Save', 'حفظ')}</button><button className={button} disabled={!!busy} onClick={() => download('/api/loans/export-pdf', 'loanlens.pdf', submitted ? {...submitted, language: lang} : body())}>{busy === 'loanlens.pdf' ? spinner : <Icon name="download" size={16}/>} PDF</button><button className={button} disabled={!!busy} onClick={() => download('/api/loans/export-excel', 'loanlens.xlsx', {loan: submitted?.loan ?? numeric(loan), customerName: submitted?.customerName ?? analysisExtras.customerName, language: lang})}>{busy === 'loanlens.xlsx' ? spinner : <Icon name="download" size={16}/>} Excel</button><button className={button} onClick={() => go('advisor')}><Icon name="spark" size={16}/> {tr('Ask AI', 'اسأل المستشار')}</button></div>
+          <BoxTitle icon="chart" title={tr('Analysis snapshot', 'ملخص التحليل')} sub={tr('Your repayment and risk at a glance.', 'نظرة سريعة على السداد والمخاطر.')} extra={report ? <span className="rounded-full border border-mint-border/70 bg-mint-soft px-2.5 py-1 text-xs font-extrabold whitespace-nowrap text-accent">{isSample ? tr('Offline estimate', 'تقدير محلي') : tr('Live analysis', 'تحليل فعلي')}</span> : undefined}/>
+          {report ? <>
+            <div className="my-4 flex flex-wrap gap-1 rounded-xl bg-surface-track p-1">{reportTabs.slice(0, 3).map(([k, t]) => tab(k, reportTab, setReportTab, t))}<label className="sr-only" htmlFor="report-section">{tr('More report sections', 'أقسام التقرير الأخرى')}</label><select id="report-section" className="min-h-11 max-w-full rounded-lg bg-transparent px-2 text-sm font-extrabold text-muted" value={reportTabs.slice(3).some(([key]) => key === reportTab) ? reportTab : ''} onChange={e => setReportTab(e.target.value || 'overview')}><option value="">{tr('More', 'المزيد')}</option>{reportTabs.slice(3).map(([k,t]) => <option key={k} value={k}>{t}</option>)}</select></div>
+            {busy === 'analysis' && <div className="mb-4">{loading(analysisExtras.includeAiNarrative ? tr('Analyzing and preparing AI advice… this can take up to 30 seconds.', 'جارٍ التحليل وإعداد النصيحة… قد يستغرق ذلك حتى 30 ثانية.') : undefined)}</div>}
+            <div key={reportTab} className="min-w-0 motion-safe:animate-arrive">{reportTab === 'overview' ? overview() : report[reportTab] ? <Result data={report[reportTab]} lang={lang}/> : <p className="rounded-xl bg-canvas p-4 text-sm text-muted">{tr('This section requires a connected report with the relevant options enabled.', 'يتطلب هذا القسم تقريراً متصلاً بالخادم مع تفعيل الخيارات المناسبة.')}</p>}</div>
+          </> : <div className="my-5 grid justify-items-center gap-3 rounded-2xl border border-dashed border-mint-border bg-canvas/70 px-5 py-9 text-center">
+            {busy === 'analysis' ? loading(analysisExtras.includeAiNarrative ? tr('Analyzing and preparing AI advice… this can take up to 30 seconds.', 'جارٍ التحليل وإعداد النصيحة… قد يستغرق ذلك حتى 30 ثانية.') : undefined) : <>
+              <span className="grid size-12 place-items-center rounded-2xl bg-mint text-accent"><Icon name="wallet" size={22}/></span>
+              <h3 className="text-base font-extrabold">{tr('Ready for your real numbers', 'جاهز لتحليل أرقامك الحقيقية')}</h3>
+              <p className="max-w-sm text-sm text-muted">{tr('Enter your loan terms and financial profile (income, expenses, savings, age) to get a personalized analysis — nothing is pre-filled or static.', 'أدخل بيانات القرض وملفك المالي (الدخل، المصاريف، المدخرات، السن) علشان تاخد تحليل حقيقي ومخصص ليك — مفيش أي أرقام ثابتة.')}</p>
+              <button type="button" className={button} onClick={() => setAnalysisTab('profile')}><Icon name="user" size={16}/>{tr('Fill financial profile', 'أدخل ملفك المالي')}</button>
+            </>}
+          </div>}
+          <div className="mt-4 flex flex-wrap gap-2"><button className={button} disabled={!!busy || !report} onClick={save}>{busy === 'save' ? spinner : <Icon name="bookmark" size={16}/>} {tr('Save', 'حفظ')}</button><button className={button} disabled={!!busy || !report} onClick={() => download('/api/loans/export-pdf', 'loanlens.pdf', submitted ? {...submitted, language: lang} : body())}>{busy === 'loanlens.pdf' ? spinner : <Icon name="download" size={16}/>} PDF</button><button className={button} disabled={!!busy || !hasLoanBasics} onClick={() => download('/api/loans/export-excel', 'loanlens.xlsx', {loan: submitted?.loan ?? numeric(loan), customerName: submitted?.customerName ?? analysisExtras.customerName, language: lang})}>{busy === 'loanlens.xlsx' ? spinner : <Icon name="download" size={16}/>} Excel</button><button className={button} onClick={() => go('advisor')}><Icon name="spark" size={16}/> {tr('Ask AI', 'اسأل المستشار')}</button></div>
         </section>
       </div>
       <p className="mt-4 flex items-start gap-2 text-sm font-semibold text-muted"><Icon name="info" size={16}/>{tr('Estimates are for planning only, not a lending offer or financial advice.', 'التقديرات للتخطيط فقط، وليست عرض إقراض أو نصيحة مالية.')}</p>
