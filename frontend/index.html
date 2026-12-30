@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <!-- 1. Character encoding and mobile-first responsive viewport -->
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <!-- 2. Brand favicon and metadata -->
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <meta name="theme-color" content="#195441" />
+    <meta
+      name="description"
+      content="LoanLens — Egyptian loan intelligence, amortization, CBE 50% DTI compliance, stress testing, Monte Carlo simulation, and AI advisory."
+    />
+
+    <title>LoanLens — Loan Intelligence</title>
+    <script>
+      try {
+        const stored = localStorage.getItem('loanlens.theme');
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const isDark = stored ? stored === 'dark' : prefersDark;
+        document.documentElement.classList.toggle('dark', isDark);
+        document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', isDark ? '#0b120f' : '#195441');
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <!-- 3. Root mount element for the React application -->
+    <div id="root"></div>
+
+    <!-- 4. Vite module entrypoint -->
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
