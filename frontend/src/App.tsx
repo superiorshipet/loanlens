@@ -30,7 +30,7 @@ function Icon({ name, size = 20 }: {name: string; size?: number}) {
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">{icons[name] || icons.chart}</svg>
 }
 // 3. Reusable Tailwind surface tokens matching the LoanLens warm botanical design system (light & dark)
-const panel = 'rounded-[24px] border border-line bg-surface shadow-[0_6px_18px_var(--ll-card-shadow)]'
+const panel = 'rounded-[28px] border border-line bg-surface shadow-[0_8px_24px_var(--ll-card-shadow)] transition-colors duration-200'
 const input = 'min-h-11 w-full rounded-xl border border-[var(--ll-line-input)] bg-surface-alt px-3 text-sm text-ink transition-colors hover:border-[var(--ll-line-hover)] focus:border-accent focus:bg-surface'
 const button = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-3.5 text-sm font-extrabold text-ink transition duration-200 hover:border-[var(--ll-line-btn-hover)] hover:bg-mint-hover motion-safe:enabled:hover:-translate-y-0.5 motion-safe:enabled:active:translate-y-0 disabled:opacity-60'
 const dangerOutline = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-danger-border bg-surface px-3.5 text-sm font-extrabold text-danger-text transition duration-200 hover:bg-danger-bg motion-safe:enabled:hover:-translate-y-0.5 motion-safe:enabled:active:translate-y-0 disabled:opacity-60'
@@ -65,6 +65,12 @@ const localResult = (loan: Data, profile: Data) => {
 }
 const draftLoan = Object.fromEntries(loanFields.map(f => [f.key, f.initial]))
 const draftProfile = Object.fromEntries(profileFields.map(f => [f.key, f.initial]))
+const loanPresets = [
+  { id: 'car', en: 'Car loan', ar: 'قرض سيارة', loan: { principal: 450000, tenorMonths: 60, annualInterestRatePercentage: 22 } },
+  { id: 'home', en: 'Home setup', ar: 'تجهيز شقة', loan: { principal: 200000, tenorMonths: 36, annualInterestRatePercentage: 19.5 } },
+  { id: 'cash', en: 'Personal cash', ar: 'قرض شخصي', loan: { principal: 100000, tenorMonths: 24, annualInterestRatePercentage: 21 } },
+  { id: 'edu', en: 'Education', ar: 'تعليم ودراسة', loan: { principal: 75000, tenorMonths: 18, annualInterestRatePercentage: 18 } },
+] as const
 const initialDebt = { debtName: '', remainingPrincipal: '', monthlyInstallment: '', remainingMonths: '', earlySettlementFeePercentage: 3 }
 const localTools = ['calculate', 'affordability', 'borrowing-capacity', 'rate-sensitivity']
 
@@ -413,23 +419,68 @@ export default function App() {
 
   function overview() {
     const safe = risk.category === 'Safe'
+    const high = risk.category === 'Critical' || risk.category === 'High'
+    const income = Math.max(0, Number(affordability.netMonthlyIncome) || Number(profile.monthlyIncome || 0) + Number(profile.secondaryIncome || 0))
+    const newInst = Math.max(0, Number(schedule.monthlyInstallment) || 0)
+    const existingInst = Math.max(0, Number(affordability.existingInstallments) || Number(profile.currentMonthlyInstallments || 0))
+    const expenses = Math.max(0, Number(profile.fixedMonthlyExpenses || 0))
+    const leftover = Math.max(0, income - newInst - existingInst - expenses)
+    const denom = Math.max(1, income, newInst + existingInst + expenses)
+    const loanPct = newInst / denom * 100
+    const billsPct = (existingInst + expenses) / denom * 100
+    const leftPct = leftover / denom * 100
+    const moodText = safe
+      ? tr('This plan looks comfortable alongside your current budget.', 'الخطة دي شكلها مريحة ومتناسبة مع ميزانيتك الحالية.')
+      : high
+        ? tr('This feels heavy on your monthly income — try a smaller amount or longer tenure.', 'القسط ده تقيل على دخلك الشهري — جرّب تقلّل المبلغ أو تطوّل المدة.')
+        : tr('Doable, though a bit tight — keep an eye on your monthly cushion.', 'ممكن تتدبّر بس ضاغطة شوية — حافظ على احتياطي شهري.')
     return <div className="space-y-4">
-      <div className="rounded-[18px] border border-mint-border/70 bg-[linear-gradient(135deg,var(--ll-hero-mid)_0%,var(--ll-hero-from)_100%)] p-4"><div className="flex flex-wrap items-center justify-between gap-2 text-sm font-extrabold text-accent"><span>{tr('Estimated monthly payment', 'القسط الشهري التقديري')}</span><span className="grid size-8 place-items-center rounded-xl bg-surface/85 text-accent"><Icon name="wallet" size={17}/></span></div><div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1"><strong key={String(schedule.monthlyInstallment)} className="break-all text-[34px] leading-none font-extrabold tracking-[-0.05em] motion-safe:animate-settle">{amount(schedule.monthlyInstallment)}</strong><span className="text-sm font-extrabold text-muted">{currency} {tr('/ mo', '/ شهر')}</span></div></div>
-      <div className="grid grid-cols-2 gap-3"><div className="rounded-xl border border-line p-3"><p className="text-sm font-semibold text-muted">{tr('Total interest', 'إجمالي الفائدة')}</p><p className="mt-1 text-base font-extrabold">{amount(schedule.totalInterest)} <span className="text-sm font-bold text-muted">{currency}</span></p></div><div className="rounded-xl border border-line p-3"><p className="text-sm font-semibold text-muted">{tr('Debt-to-income', 'نسبة الدين للدخل')}</p><p className="mt-1 text-base font-extrabold">{Number.isFinite(dti) ? `${fmt(dti, lang, 1)}%` : '—'}</p></div></div>
-      <div className="rounded-xl border border-line p-3.5"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-extrabold">{tr('Loan risk score', 'درجة مخاطر القرض')}</p>{risk.category && <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-extrabold ${safe ? 'bg-mint text-[var(--ll-accent-text)]' : risk.category === 'Critical' || risk.category === 'High' ? 'bg-danger-bg text-danger-text' : 'bg-warn-bg text-warn-text'}`}><span className="size-1.5 rounded-full bg-current"/> {format(risk.category, '', lang)}</span>}</div><p className="mt-1 text-2xl font-extrabold">{Number.isFinite(score) ? fmt(score, lang, 0) : '—'} <span className="text-sm font-bold text-muted">/ 100</span></p><div className="relative mt-2 h-2 rounded-full bg-[linear-gradient(to_right,#52b783,#eed065,#ec8c61,#ce6059)] rtl:bg-[linear-gradient(to_left,#52b783,#eed065,#ec8c61,#ce6059)]">{Number.isFinite(score) && <span className="absolute top-1/2 size-3.5 -translate-y-1/2 rounded-full border-2 border-surface bg-ink shadow transition-[inset-inline-start] duration-700 ease-out" style={{insetInlineStart: `calc(${Math.max(0, Math.min(100, score))}% - 7px)`}}/>}</div><div className="mt-2 flex justify-between gap-2 text-xs font-bold text-muted"><span>{tr('0 · Safest', '0 · الأكثر أماناً')}</span><span>{tr('100 · Highest risk', '100 · الأعلى خطورة')}</span></div></div>
+      <div className="rounded-[22px] border border-mint-border/70 bg-[linear-gradient(135deg,var(--ll-hero-mid)_0%,var(--ll-hero-from)_100%)] p-4.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-extrabold text-accent"><span>{tr('Estimated monthly payment', 'القسط الشهري التقديري')}</span><span className="grid size-8 place-items-center rounded-xl bg-surface/85 text-accent shadow-[0_2px_8px_var(--ll-card-shadow)]"><Icon name="wallet" size={17}/></span></div>
+        <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-1"><strong key={String(schedule.monthlyInstallment)} className="break-all text-[34px] leading-none font-extrabold tracking-[-0.05em] motion-safe:animate-settle">{amount(schedule.monthlyInstallment)}</strong><span className="text-sm font-extrabold text-muted">{currency} {tr('/ mo', '/ شهر')}</span></div>
+        <p className="mt-3 rounded-xl bg-surface/75 px-3 py-2 text-xs font-bold leading-relaxed text-[var(--ll-hero-sub)]">{moodText}</p>
+      </div>
+      {income > 0 && <div className="rounded-2xl border border-line p-3.5">
+        <div className="mb-2 flex items-center justify-between gap-2 text-xs font-extrabold"><span>{tr('How your monthly income splits', 'توزيع دخلك الشهري')}</span><span className="text-muted">{fmt(income, lang, 0)} {currency}</span></div>
+        <div className="flex h-3 w-full overflow-hidden rounded-full bg-surface-track" role="img" aria-label={tr('Monthly income split', 'توزيع الدخل الشهري')}>
+          <div className="h-full bg-[#e3b25a] transition-[width] duration-500" style={{width: `${billsPct}%`}}/>
+          <div className="h-full bg-pine transition-[width] duration-500" style={{width: `${loanPct}%`}}/>
+          <div className="h-full bg-[#59c592] transition-[width] duration-500" style={{width: `${leftPct}%`}}/>
+        </div>
+        <div className="mt-2.5 flex flex-wrap gap-x-3.5 gap-y-1.5 text-xs font-bold text-muted">
+          <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#e3b25a]"/>{tr('Bills & debts', 'فواتير وأقساط')} · {fmt(existingInst + expenses, lang, 0)}</span>
+          <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-pine"/>{tr('This loan', 'القرض الجديد')} · {fmt(newInst, lang, 0)}</span>
+          <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#59c592]"/>{tr('Left over', 'المتبقي')} · {fmt(leftover, lang, 0)}</span>
+        </div>
+      </div>}
+      <div className="grid grid-cols-2 gap-3"><div className="rounded-2xl border border-line p-3.5 transition-colors hover:border-mint-border"><p className="text-sm font-semibold text-muted">{tr('Total interest', 'إجمالي الفائدة')}</p><p className="mt-1 text-base font-extrabold">{amount(schedule.totalInterest)} <span className="text-sm font-bold text-muted">{currency}</span></p></div><div className="rounded-2xl border border-line p-3.5 transition-colors hover:border-mint-border"><p className="text-sm font-semibold text-muted">{tr('Debt-to-income', 'نسبة الدين للدخل')}</p><p className="mt-1 text-base font-extrabold">{Number.isFinite(dti) ? `${fmt(dti, lang, 1)}%` : '—'}</p></div></div>
+      <div className="rounded-2xl border border-line p-3.5"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-extrabold">{tr('Loan risk score', 'درجة مخاطر القرض')}</p>{risk.category && <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-extrabold ${safe ? 'bg-mint text-[var(--ll-accent-text)]' : high ? 'bg-danger-bg text-danger-text' : 'bg-warn-bg text-warn-text'}`}><span className="size-1.5 rounded-full bg-current"/> {format(risk.category, '', lang)}</span>}</div><p className="mt-1 text-2xl font-extrabold">{Number.isFinite(score) ? fmt(score, lang, 0) : '—'} <span className="text-sm font-bold text-muted">/ 100</span></p><div className="relative mt-2 h-2.5 rounded-full bg-[linear-gradient(to_right,#52b783,#eed065,#ec8c61,#ce6059)] rtl:bg-[linear-gradient(to_left,#52b783,#eed065,#ec8c61,#ce6059)]">{Number.isFinite(score) && <span className="absolute top-1/2 size-4 -translate-y-1/2 rounded-full border-2 border-surface bg-ink shadow transition-[inset-inline-start] duration-700 ease-out" style={{insetInlineStart: `calc(${Math.max(0, Math.min(100, score))}% - 8px)`}}/>}</div><div className="mt-2 flex justify-between gap-2 text-xs font-bold text-muted"><span>{tr('0 · Safest', '0 · الأكثر أماناً')}</span><span>{tr('100 · Highest risk', '100 · الأعلى خطورة')}</span></div></div>
     </div>
   }
 
   function analysisView() {
+    const applyPreset = (preset: typeof loanPresets[number]['loan']) => {
+      const next = {...loan, ...preset}
+      setLoan(next)
+      setAnalysisTab('loan')
+      setReport(localResult(next, profile))
+      setIsSample(true)
+      setSubmitted(null)
+    }
     return <>
-      <section className="grid items-center gap-3 overflow-hidden rounded-[30px] border border-[var(--ll-hero-border)] bg-[linear-gradient(112deg,var(--ll-hero-from)_0%,var(--ll-hero-mid)_55%,var(--ll-hero-to)_100%)] px-6 py-7 shadow-[0_14px_38px_var(--ll-card-shadow)] sm:px-8 sm:py-8 md:grid-cols-[minmax(0,1.18fr)_minmax(0,1fr)] md:py-5 xl:px-10">
+      <section className="grid items-center gap-3 overflow-hidden rounded-[32px] border border-[var(--ll-hero-border)] bg-[linear-gradient(112deg,var(--ll-hero-from)_0%,var(--ll-hero-mid)_55%,var(--ll-hero-to)_100%)] px-6 py-7 shadow-[0_14px_38px_var(--ll-card-shadow)] sm:px-8 sm:py-8 md:grid-cols-[minmax(0,1.18fr)_minmax(0,1fr)] md:py-5 xl:px-10">
         <div className="max-w-[570px] py-1 motion-safe:animate-arrive"><div className="inline-flex items-center gap-2 rounded-full border border-mint-border bg-surface/85 px-3 py-1.5 text-sm font-extrabold text-accent shadow-[0_2px_10px_var(--ll-card-shadow)] backdrop-blur-sm"><Icon name="spark" size={15}/>{tr('A little clarity before you borrow', 'صورة أوضح قبل الاقتراض')}</div>
           <h1 className="mt-3 text-[clamp(2rem,4.25vw,3.6rem)] leading-[1.08] font-extrabold tracking-[-.055em] rtl:tracking-normal">{tr('What would this', 'كم سيكلّفني')}<br/><span className="text-[var(--ll-accent-soft)]">{tr('loan really cost?', 'هذا القرض فعلاً؟')}</span></h1>
-          <p className="mt-3 max-w-[420px] text-sm leading-relaxed font-semibold text-[var(--ll-hero-sub)] sm:text-[15px]">{tr('Try different loan terms and see what you’d pay each month, what you’d pay in interest, and how the loan could fit your budget.', 'جرّب شروطاً مختلفة واعرف قسطك الشهري، وإجمالي الفائدة، ومدى ملاءمة القرض لميزانيتك.')}</p>
+          <p className="mt-3 max-w-[440px] text-sm leading-relaxed font-semibold text-[var(--ll-hero-sub)] sm:text-[15px]">{tr('Try different loan terms and see what you’d pay each month, what you’d pay in interest, and how the loan could fit your budget.', 'جرّب شروطاً مختلفة واعرف قسطك الشهري، وإجمالي الفائدة، ومدى ملاءمة القرض لميزانيتك.')}</p>
+          <div className="mt-5 flex flex-wrap gap-2.5"><button type="button" className={primary} onClick={() => document.getElementById('loan-planner')?.scrollIntoView({behavior:'smooth', block:'start'})}><Icon name="calculator" size={17}/>{tr('Start calculating', 'ابدأ الحساب')}</button><button type="button" className={button} onClick={() => go('tools')}><Icon name="chart" size={17}/>{tr('Explore tools', 'استكشف الأدوات')}</button></div>
         </div>
         <PlanningIllustration/>
       </section>
-      <div className="mt-6 mb-4 flex flex-wrap items-end justify-between gap-2"><div><h2 className="text-[25px] leading-tight font-extrabold tracking-[-.035em]">{tr('360° Loan Analysis', 'تحليل القرض 360°')}</h2><p className="mt-1.5 text-sm font-semibold text-muted">{tr('Model a loan against your finances and analyze the outcome.', 'حلّل القرض بناءً على وضعك المالي وافهم النتيجة.')}</p></div><span className="hidden items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-extrabold text-accent sm:inline-flex"><span className="size-1.5 rounded-full bg-[#369367]"/>{tr('EGYPT · EGP', 'مصر · ج.م')}</span></div>
+      <div id="loan-planner" className="scroll-mt-24 mt-6 mb-4 flex flex-wrap items-end justify-between gap-3"><div><h2 className="text-[25px] leading-tight font-extrabold tracking-[-.035em]">{tr('360° Loan Analysis', 'تحليل القرض 360°')}</h2><p className="mt-1.5 text-sm font-semibold text-muted">{tr('Model a loan against your finances and analyze the outcome.', 'حلّل القرض بناءً على وضعك المالي وافهم النتيجة.')}</p></div><span className="hidden items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-extrabold text-accent sm:inline-flex"><span className="size-1.5 rounded-full bg-[#369367]"/>{tr('EGYPT · EGP', 'مصر · ج.م')}</span></div>
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <span className="text-xs font-extrabold text-muted">{tr('Quick goals:', 'أهداف سريعة:')}</span>
+        {loanPresets.map(p => <button key={p.id} type="button" onClick={() => applyPreset(p.loan)} className="inline-flex min-h-9 items-center rounded-full border border-line bg-surface px-3.5 text-xs font-extrabold text-ink transition duration-200 hover:border-accent/60 hover:bg-mint-hover hover:text-accent motion-safe:hover:-translate-y-0.5">{tr(p.en, p.ar)}</button>)}
+      </div>
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.19fr)_minmax(0,1fr)]">
         <form onSubmit={analyze} onInvalidCapture={e => {
           const field = e.target as HTMLElement
@@ -462,7 +513,7 @@ export default function App() {
 
   function toolView() {
     const selected = tools.find(t => t[0] === tool)
-    if (!selected) return <>{heading(tr('Calculator tools', 'أدوات الحساب'), tr('Explore an individual part of your borrowing decision.', 'استكشف جزءاً محدداً من قرار الاقتراض.'))}<div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{tools.map(([key, icon, en, ar, desc, descAr], idx) => <button key={key} style={{animationDelay: `${idx * 45}ms`}} className={`${panel} group p-5 text-start transition duration-250 hover:border-accent/60 hover:shadow-[0_14px_30px_var(--ll-card-shadow-hover)] motion-safe:animate-arrive motion-safe:hover:-translate-y-1`} onClick={() => {setTool(key); setToolResult(null); setErrors({}); setNotice(null)}}><BoxTitle icon={icon} title={tr(en, ar)} sub={tr(desc, descAr)}/><span className="mt-4 inline-flex items-center gap-2 text-sm font-extrabold text-accent">{tr('Open calculator', 'افتح الحاسبة')}<span className="transition-transform duration-200 motion-safe:group-hover:translate-x-1 rtl:rotate-180 rtl:motion-safe:group-hover:-translate-x-1"><Icon name="arrow" size={16}/></span></span></button>)}</div></>
+    if (!selected) return <>{heading(tr('Calculator tools', 'أدوات الحساب'), tr('Explore an individual part of your borrowing decision.', 'استكشف جزءاً محدداً من قرار الاقتراض.'))}<div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{tools.map(([key, icon, en, ar, desc, descAr], idx) => <button key={key} style={{animationDelay: `${idx * 45}ms`}} className={`${panel} group p-5 text-start transition duration-250 hover:border-accent/60 hover:bg-surface-soft hover:shadow-[0_14px_30px_var(--ll-card-shadow-hover)] motion-safe:animate-arrive motion-safe:hover:-translate-y-1`} onClick={() => {setTool(key); setToolResult(null); setErrors({}); setNotice(null)}}><BoxTitle icon={icon} title={tr(en, ar)} sub={tr(desc, descAr)}/><span className="mt-4 inline-flex items-center gap-2 text-sm font-extrabold text-accent">{tr('Open calculator', 'افتح الحاسبة')}<span className="transition-transform duration-200 motion-safe:group-hover:translate-x-1 rtl:rotate-180 rtl:motion-safe:group-hover:-translate-x-1"><Icon name="arrow" size={16}/></span></span></button>)}</div></>
     const usesLoan = !['borrowing-capacity', 'debt-consolidation'].includes(tool)
     const usesProfile = !['calculate', 'rate-sensitivity'].includes(tool)
     const termFields = tool === 'borrowing-capacity' ? [{...loanFields[2], key:'targetInterestRatePercentage'}, {...loanFields[1], key:'targetTenorMonths'}, loanFields[3]] : [{key:'providerName',label:['Provider name', 'اسم البنك'] as [string,string], type:'text',required:true}, loanFields[2], loanFields[1], loanFields[5], loanFields[3]]
