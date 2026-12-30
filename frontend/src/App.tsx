@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-// 1. Import typed API client, health probe, local preview math, and bilingual field dictionaries
-import { request, checkApiHealth, ApiError, estimate, numeric, loanFields, profileFields, optionFields, enumLabels, labels, type Data, type Field, type Lang } from './loan'
+// 1. Import typed API client, local preview math, and bilingual field dictionaries
+import { request, ApiError, estimate, numeric, loanFields, profileFields, optionFields, enumLabels, labels, type Data, type Field, type Lang } from './loan'
 
 // 2. Inline geometric SVG icon library (consistent stroke weight across sidebar and cards)
 const icons: Record<string, ReactNode> = {
@@ -247,10 +247,7 @@ export default function App() {
   const [adminUser, setAdminUser] = useState<Data | null>(null)
   const [editUser, setEditUser] = useState<Data>({})
   const [confirm, setConfirm] = useState<{url: string; name: string} | null>(null)
-  const [apiUrl, setApiUrl] = useState(() => sessionStorage.getItem('loanlens.api') || '')
-  const [apiDraft, setApiDraft] = useState(apiUrl)
-  // Track live backend health via /healthz so users immediately know if API is connected
-  const [apiOnline, setApiOnline] = useState<boolean | null>(null)
+  const apiUrl = ''
   const [theme, setTheme] = useState<'light' | 'dark'>(() => document.documentElement.classList.contains('dark') ? 'dark' : 'light')
 
   function go(next: string, replace = false) {
@@ -269,21 +266,13 @@ export default function App() {
     if (meta) meta.setAttribute('content', isDark ? '#0b120f' : '#195441')
   }, [theme])
 
-  // 12. Probe backend /healthz endpoint on startup and whenever the API Base URL changes
-  useEffect(() => {
-    let active = true
-    setApiOnline(null)
-    checkApiHealth(apiUrl).then(ok => { if (active) setApiOnline(ok) })
-    return () => { active = false }
-  }, [apiUrl])
-
   function signOut() { sessionStorage.removeItem('loanlens.session'); setSession(null); setMe(null); setSaved([]); setSavedDetail(null); setChosen([]); setAdminData(null); setAdminUser(null); setEditUser({}) }
   function fail(error: unknown) {
     if (error instanceof ApiError) {
       if (error.status === 401) { if (activeSession) signOut(); if (!['login', 'register'].includes(page)) go('login') }
       setErrors(error.errors)
       const text: Record<number, string> = {
-        0: tr('The LoanLens API is unavailable. Check the connection in the sidebar.', 'تعذّر الاتصال بخادم LoanLens. تحقّق من الاتصال في الشريط الجانبي.'),
+        0: tr('The LoanLens server is currently unavailable. Please try again in a moment.', 'تعذّر الاتصال بخادم LoanLens حالياً. يرجى المحاولة بعد قليل.'),
         401: tr('Sign in with valid credentials to continue.', 'سجّل الدخول ببيانات صالحة للمتابعة.'),
         403: tr('You do not have permission to perform this action.', 'ليس لديك الصلاحية لتنفيذ هذا الإجراء.'),
         404: tr('The requested item could not be found.', 'لم يتم العثور على العنصر المطلوب.'),
@@ -604,16 +593,14 @@ export default function App() {
       <nav aria-label={tr('Workspace', 'مساحة العمل')} className="space-y-1">{nav.map(([key, icon, en, ar]) => <button key={key} aria-current={page === key ? 'page' : undefined} className={`group flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-start text-sm font-extrabold transition-colors duration-200 ${page === key ? 'bg-mint-active text-accent' : 'text-muted hover:bg-canvas hover:text-ink'}`} onClick={() => go(key)}><span className="transition-transform duration-200 motion-safe:group-hover:-translate-y-0.5"><Icon name={icon} size={18}/></span>{tr(en, ar)}{page === key && <span className="ms-auto size-1.5 shrink-0 rounded-full bg-accent motion-safe:animate-settle"/>}</button>)}
       {activeSession?.role === 'Admin' && <button className={`${button} mt-3 w-full justify-start`} onClick={() => go('admin')}><Icon name="shield" size={18}/>{tr('Administration', 'الإدارة')}</button>}
       </nav>
-      <div className="mt-auto pt-6"><div className="rounded-[14px] border border-line bg-surface-soft p-3.5 transition-colors hover:border-mint-border/80"><span className="grid size-8 place-items-center rounded-lg bg-mint text-accent"><Icon name="shield" size={17}/></span><p className="mt-2 text-sm font-extrabold">{tr('Built for better decisions', 'لقرارات مالية أفضل')}</p><p className="mt-1 text-sm leading-relaxed font-semibold text-muted">{tr('Designed around Egyptian lending benchmarks.', 'مبني حول معايير الإقراض المصرية.')}</p></div>
-        <details className="mt-2"><summary className="flex min-h-11 items-center gap-2.5 px-2 text-sm font-bold text-muted"><span className="relative flex size-2.5 shrink-0 items-center justify-center">{apiOnline === true && <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#2a9464] opacity-55"/>}<span className={`relative size-2 rounded-full ${apiOnline === true ? 'bg-[#2a9464]' : apiOnline === false ? 'bg-[#c9912b]' : 'bg-[#94a89d]'}`}/></span><span>{apiOnline === true ? tr('API connected', 'الخادم متصل') : apiOnline === false ? tr('Local preview', 'معاينة محلية') : tr('API connection', 'اتصال الخادم')}</span></summary><form className="space-y-2 pb-3" onSubmit={e => {e.preventDefault(); const value = apiDraft.trim().replace(/\/+$/, ''); if (value !== apiUrl) {signOut(); setSubmitted(null); setReport(localResult(loan, profile)); setIsSample(true); setMarketData(null); setAi(null); setToolResult(null)} sessionStorage.setItem('loanlens.api', value); setApiUrl(value); setNotice({text: tr('API address saved for this tab.', 'تم حفظ عنوان الخادم لهذه التبويبة.'),error:false})}}><label className="block text-sm font-bold">{tr('Base URL', 'عنوان الخادم')}<input type="url" className={`${input} mt-1`} value={apiDraft} onChange={e=>setApiDraft(e.target.value)} placeholder="http://localhost:5257" dir="ltr"/></label><button className={button} type="submit">{tr('Apply', 'تطبيق')}</button></form></details>
-      </div>
+      <div className="mt-auto pt-6"><div className="rounded-[14px] border border-line bg-surface-soft p-3.5 transition-colors hover:border-mint-border/80"><span className="grid size-8 place-items-center rounded-lg bg-mint text-accent"><Icon name="shield" size={17}/></span><p className="mt-2 text-sm font-extrabold">{tr('Built for better decisions', 'لقرارات مالية أفضل')}</p><p className="mt-1 text-sm leading-relaxed font-semibold text-muted">{tr('Designed around Egyptian lending benchmarks.', 'مبني حول معايير الإقراض المصرية.')}</p></div></div>
     </aside>
     <div className="lg:ms-[240px]">
       <header className="sticky top-0 z-10 border-b border-line/80 bg-surface/85 backdrop-blur-md transition-colors"><div className="mx-auto flex min-h-[68px] max-w-[1500px] flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-7"><div className="flex items-center gap-2.5"><button className={`${button} px-2 lg:hidden`} aria-label={tr('Open navigation', 'فتح التنقل')} aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon name="menu"/></button><span className="hidden text-sm font-bold text-muted sm:inline">{tr('Workspace', 'مساحة العمل')}</span><span aria-hidden="true" className="hidden text-sm font-bold text-muted sm:inline">/</span><span className="text-sm font-extrabold">{headerTitle}</span></div><div className="flex flex-wrap items-center gap-2"><button type="button" className={`${button} shrink-0 px-3`} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? tr('Switch to light mode', 'التبديل للوضع الفاتح') : tr('Switch to dark mode', 'التبديل للوضع الداكن')} title={theme === 'dark' ? tr('Light mode', 'الوضع الفاتح') : tr('Dark mode', 'الوضع الداكن')}><span key={theme} className="inline-flex motion-safe:animate-pop-in"><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={17}/></span><span className="hidden sm:inline">{theme === 'dark' ? tr('Light', 'فاتح') : tr('Dark', 'داكن')}</span></button><button type="button" className={`${button} shrink-0`} onClick={() => setLang(lang === 'en' ? 'ar' : 'en')}><Icon name="globe" size={17}/><span lang={lang === 'en' ? 'ar' : 'en'}>{tr('العربية', 'English')}</span></button><button type="button" className={`${primary} shrink-0`} onClick={() => go(activeSession ? 'profile' : 'login')}><Icon name="user" size={17}/>{activeSession ? tr('My profile', 'ملفي الشخصي') : tr('Sign in', 'تسجيل الدخول')}</button></div></div></header>
       <main id="main-content" className="mx-auto max-w-[1500px] px-4 py-5 sm:px-7 sm:py-6">
         {notice && <div role={notice.error ? 'alert' : 'status'} className={`mb-4 flex items-center justify-between gap-3 rounded-2xl border px-4 py-0.5 text-sm font-bold shadow-[0_6px_18px_var(--ll-card-shadow)] motion-safe:animate-pop-in ${notice.error ? 'border-danger-border bg-danger-bg text-danger-text' : 'border-mint-border bg-mint text-[var(--ll-accent-text)]'}`}><span>{notice.text}</span><button className="grid size-11 shrink-0 place-items-center rounded-lg" aria-label={tr('Dismiss message', 'إغلاق الرسالة')} onClick={() => setNotice(null)}><Icon name="cross" size={17}/></button></div>}
         <div key={page} className={page === 'analyze' ? undefined : 'motion-safe:animate-arrive'}>
-          {page === 'analyze' ? analysisView() : page === 'tools' ? toolView() : page === 'market' ? marketView() : page === 'scenarios' ? savedView() : page === 'advisor' ? advisorView() : page === 'admin' ? adminView() : page === 'profile' ? <>{heading(tr('My profile', 'ملفي الشخصي'), tr('View your account and financial information.', 'اعرض حسابك ومعلوماتك المالية.'))}{activeSession ? <div className={`${panel} space-y-4 p-5`}><Result data={me || {fullName: activeSession.fullName, email: activeSession.email, role: activeSession.role, expiresAt: activeSession.expiresAt}} lang={lang}/>{busy === 'profile' && loading()}<button className={button} onClick={() => {signOut(); go('analyze')}}>{tr('Sign out', 'تسجيل الخروج')}</button></div> : blank('user', tr('Sign in to view your profile', 'سجّل الدخول لعرض ملفك'), '', <button className={primary} onClick={() => go('login')}>{tr('Sign in', 'تسجيل الدخول')}</button>)}</> : authView()}
+          {page === 'analyze' ? analysisView() : page === 'tools' ? toolView() : page === 'market' ? marketView() : page === 'scenarios' ? savedView() : page === 'advisor' ? advisorView() : page === 'admin' ? adminView() : page === 'profile' ? <>{heading(tr('My profile', 'ملفي الشخصي'), tr('View your account and financial information.', 'اعرض حسابك ومعلوماتك المالية.'))}{activeSession ? <div className={`${panel} space-y-4 p-5`}><Result data={Object.fromEntries(Object.entries(me || {fullName: activeSession.fullName, email: activeSession.email, role: activeSession.role, expiresAt: activeSession.expiresAt}).filter(([k]) => k !== 'userId' && k !== 'id'))} lang={lang}/>{busy === 'profile' && loading()}<button className={button} onClick={() => {signOut(); go('analyze')}}>{tr('Sign out', 'تسجيل الخروج')}</button></div> : blank('user', tr('Sign in to view your profile', 'سجّل الدخول لعرض ملفك'), '', <button className={primary} onClick={() => go('login')}>{tr('Sign in', 'تسجيل الدخول')}</button>)}</> : authView()}
         </div>
       </main>
     </div>
