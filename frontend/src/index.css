@@ -1,0 +1,193 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: 'Manrope', 'IBM Plex Sans Arabic', sans-serif;
+  --color-ink: var(--ll-ink);
+  --color-muted: var(--ll-muted);
+  --color-line: var(--ll-line);
+  --color-canvas: var(--ll-canvas);
+  --color-surface: var(--ll-surface);
+  --color-surface-alt: var(--ll-surface-alt);
+  --color-surface-soft: var(--ll-surface-soft);
+  --color-surface-track: var(--ll-surface-track);
+  --color-pine: var(--ll-pine);
+  --color-pine-hover: var(--ll-pine-hover);
+  --color-accent: var(--ll-accent);
+  --color-mint: var(--ll-mint);
+  --color-mint-soft: var(--ll-mint-soft);
+  --color-mint-active: var(--ll-mint-active);
+  --color-mint-hover: var(--ll-mint-hover);
+  --color-mint-border: var(--ll-mint-border);
+  --color-danger-bg: var(--ll-danger-bg);
+  --color-danger-border: var(--ll-danger-border);
+  --color-danger-text: var(--ll-danger-text);
+  --color-warn-bg: var(--ll-warn-bg);
+  --color-warn-text: var(--ll-warn-text);
+  --animate-arrive: arrive 420ms cubic-bezier(.2,.75,.3,1) both;
+  --animate-settle: settle 360ms cubic-bezier(.2,.75,.3,1) both;
+  --animate-bob: bob 2.1s ease-in-out 2;
+  --animate-float-slow: float-slow 5.5s ease-in-out infinite;
+  --animate-pop-in: pop-in 280ms cubic-bezier(.22,1.2,.36,1) both;
+  --animate-draw: draw 900ms cubic-bezier(.22,.8,.35,1) both;
+  --animate-grow: grow 620ms cubic-bezier(.22,.8,.35,1) both;
+
+  @keyframes arrive {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes settle {
+    from { opacity: .45; transform: translateY(3px) scale(.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes bob {
+    0%, 100% { translate: 0 0; }
+    50% { translate: 0 -8px; }
+  }
+  @keyframes float-slow {
+    0%, 100% { translate: 0 0; }
+    50% { translate: 0 -6px; }
+  }
+  @keyframes pop-in {
+    from { opacity: 0; transform: translateY(6px) scale(.96); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes draw {
+    from { stroke-dashoffset: 1; }
+    to { stroke-dashoffset: 0; }
+  }
+  @keyframes grow {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+  }
+}
+
+:root {
+  color-scheme: light;
+  --ll-ink: #142922;
+  --ll-muted: #52665d;
+  --ll-line: #e4ebe6;
+  --ll-line-input: #dce7df;
+  --ll-line-hover: #7ea28b;
+  --ll-line-btn-hover: #a7c8b3;
+  --ll-canvas: #f7f9f5;
+  --ll-surface: #ffffff;
+  --ll-surface-alt: #f9fbf7;
+  --ll-surface-soft: #f2f8f3;
+  --ll-surface-track: #f0f5f1;
+  --ll-pine: #195441;
+  --ll-pine-hover: #123d30;
+  --ll-pine-shadow: #103b2e;
+  --ll-accent: #195441;
+  --ll-accent-soft: #24664d;
+  --ll-accent-text: #14523c;
+  --ll-mint: #d9f2e2;
+  --ll-mint-soft: #e9f5ee;
+  --ll-mint-active: #e4f3e9;
+  --ll-mint-hover: #eff8ee;
+  --ll-mint-border: #bedac5;
+  --ll-hero-from: #f6f8e8;
+  --ll-hero-mid: #e9f5e8;
+  --ll-hero-to: #def0df;
+  --ll-hero-sub: #3d594a;
+  --ll-hero-border: #d9e9d8;
+  --ll-ambient-a: #dff2e466;
+  --ll-ambient-b: #f4efd866;
+  --ll-card-shadow: #183c2b0a;
+  --ll-card-shadow-hover: #183c2b16;
+  --ll-tab-shadow: #15392a19;
+  --ll-danger-bg: #fef2f2;
+  --ll-danger-border: #fecaca;
+  --ll-danger-text: #991b1b;
+  --ll-warn-bg: #fef3c7;
+  --ll-warn-text: #78350f;
+}
+
+.dark {
+  color-scheme: dark;
+  --ll-ink: #eaf3ee;
+  --ll-muted: #9eb4a8;
+  --ll-line: #23352e;
+  --ll-line-input: #2c4138;
+  --ll-line-hover: #4c7a64;
+  --ll-line-btn-hover: #3d6954;
+  --ll-canvas: #0b120f;
+  --ll-surface: #121c18;
+  --ll-surface-alt: #0f1814;
+  --ll-surface-soft: #16231e;
+  --ll-surface-track: #182620;
+  --ll-pine: #1f6d51;
+  --ll-pine-hover: #278462;
+  --ll-pine-shadow: #113e2d;
+  --ll-accent: #6ce0a9;
+  --ll-accent-soft: #7ee8b7;
+  --ll-accent-text: #8ef0c2;
+  --ll-mint: #193629;
+  --ll-mint-soft: #183026;
+  --ll-mint-active: #1c3a2d;
+  --ll-mint-hover: #1d352a;
+  --ll-mint-border: #2e5645;
+  --ll-hero-from: #13221b;
+  --ll-hero-mid: #13261e;
+  --ll-hero-to: #102b21;
+  --ll-hero-sub: #b4cabe;
+  --ll-hero-border: #264236;
+  --ll-ambient-a: #1a473440;
+  --ll-ambient-b: #16332930;
+  --ll-card-shadow: #00000040;
+  --ll-card-shadow-hover: #00000066;
+  --ll-tab-shadow: #00000055;
+  --ll-danger-bg: #36191c;
+  --ll-danger-border: #6a2b30;
+  --ll-danger-text: #fca5a5;
+  --ll-warn-bg: #382a10;
+  --ll-warn-text: #fcd34d;
+}
+
+@layer base {
+  body {
+    color: var(--color-ink);
+    background-color: var(--color-canvas);
+    background-image:
+      radial-gradient(60rem 32rem at 92% -4%, var(--ll-ambient-a), transparent 60%),
+      radial-gradient(48rem 28rem at 8% 12%, var(--ll-ambient-b), transparent 60%);
+    background-attachment: fixed;
+    font-family: var(--font-sans);
+    transition: background-color 200ms ease, color 200ms ease;
+  }
+  button:not(:disabled), summary { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb {
+    background: var(--ll-line-input);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover { background: var(--ll-line-hover); border: 2px solid transparent; background-clip: padding-box; }
+
+  :where(a, button, input, select, textarea, summary, [role='button'], [role='tab']):focus-visible {
+    outline: 2px solid var(--ll-accent);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

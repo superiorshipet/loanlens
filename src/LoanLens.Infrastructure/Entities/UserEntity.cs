@@ -22,6 +22,7 @@ public class UserEntity
     public int? DependentsCount { get; set; }
     public bool? HasHealthInsurance { get; set; }
     public decimal? SecondaryIncome { get; set; }
+    public string? AvatarDataUrl { get; set; }
 
     public ICollection<SavedScenarioEntity> Scenarios { get; set; } = new List<SavedScenarioEntity>();
 

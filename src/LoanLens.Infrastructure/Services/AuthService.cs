@@ -160,7 +160,136 @@ public class AuthService : IAuthService
             Savings: user.Savings,
             DependentsCount: user.DependentsCount,
             HasHealthInsurance: user.HasHealthInsurance,
-            SecondaryIncome: user.SecondaryIncome
+            SecondaryIncome: user.SecondaryIncome,
+            AvatarDataUrl: user.AvatarDataUrl
+        );
+    }
+
+    public async Task<UserProfileResponseDto?> UpdateCurrentUserProfileAsync(Guid userId, UpdateProfileRequestDto request, CancellationToken ct = default)
+    {
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
+        if (user is null) return null;
+
+        if (request.FullName is not null)
+        {
+            var trimmedName = request.FullName.Trim();
+            if (trimmedName.Length < 2)
+                throw new InvalidOperationException("Full name must be at least 2 characters.");
+            user.FullName = trimmedName;
+        }
+
+        if (request.Age.HasValue)
+        {
+            if (request.Age.Value < 18 || request.Age.Value > 85)
+                throw new InvalidOperationException("Age must be between 18 and 85 years.");
+            user.Age = request.Age.Value;
+        }
+
+        if (request.Stability.HasValue)
+        {
+            if (!Enum.IsDefined(typeof(IncomeStability), request.Stability.Value))
+                throw new InvalidOperationException("Invalid income stability type (Allowed values: StableEmployed, Freelance, BusinessOwner).");
+            user.Stability = request.Stability.Value;
+        }
+
+        if (request.MonthlyIncome.HasValue)
+        {
+            if (request.MonthlyIncome.Value < 0)
+                throw new InvalidOperationException("Monthly income cannot be negative.");
+            user.MonthlyIncome = request.MonthlyIncome.Value;
+        }
+
+        if (request.SecondaryIncome.HasValue)
+        {
+            if (request.SecondaryIncome.Value < 0)
+                throw new InvalidOperationException("Secondary income cannot be negative.");
+            user.SecondaryIncome = request.SecondaryIncome.Value;
+        }
+
+        if (request.FixedMonthlyExpenses.HasValue)
+        {
+            if (request.FixedMonthlyExpenses.Value < 0)
+                throw new InvalidOperationException("Fixed monthly expenses cannot be negative.");
+            user.FixedMonthlyExpenses = request.FixedMonthlyExpenses.Value;
+        }
+
+        if (request.CurrentMonthlyInstallments.HasValue)
+        {
+            if (request.CurrentMonthlyInstallments.Value < 0)
+                throw new InvalidOperationException("Current monthly installments cannot be negative.");
+            user.CurrentMonthlyInstallments = request.CurrentMonthlyInstallments.Value;
+        }
+
+        if (request.Savings.HasValue)
+        {
+            if (request.Savings.Value < 0)
+                throw new InvalidOperationException("Savings cannot be negative.");
+            user.Savings = request.Savings.Value;
+        }
+
+        if (request.DependentsCount.HasValue)
+        {
+            if (request.DependentsCount.Value < 0)
+                throw new InvalidOperationException("Dependents count cannot be negative.");
+            user.DependentsCount = request.DependentsCount.Value;
+        }
+
+        if (request.HasHealthInsurance.HasValue)
+        {
+            user.HasHealthInsurance = request.HasHealthInsurance.Value;
+        }
+
+        if (request.RemoveAvatar)
+        {
+            user.AvatarDataUrl = null;
+        }
+        else if (request.AvatarDataUrl is not null)
+        {
+            var avatar = request.AvatarDataUrl.Trim();
+            if (avatar.Length == 0)
+            {
+                user.AvatarDataUrl = null;
+            }
+            else
+            {
+                var isValidPrefix =
+                    avatar.StartsWith("data:image/jpeg;base64,", StringComparison.OrdinalIgnoreCase) ||
+                    avatar.StartsWith("data:image/jpg;base64,", StringComparison.OrdinalIgnoreCase) ||
+                    avatar.StartsWith("data:image/png;base64,", StringComparison.OrdinalIgnoreCase) ||
+                    avatar.StartsWith("data:image/webp;base64,", StringComparison.OrdinalIgnoreCase);
+
+                if (!isValidPrefix)
+                    throw new InvalidOperationException("Avatar must be a valid JPEG, PNG, or WebP image.");
+
+                // ~400 KB max base64 string (frontend resizes to 256x256 JPEG ~15-30 KB)
+                if (avatar.Length > 550_000)
+                    throw new InvalidOperationException("Avatar image is too large. Please choose a smaller photo.");
+
+                user.AvatarDataUrl = avatar;
+            }
+        }
+
+        await _db.SaveChangesAsync(ct);
+
+        var scenarioCount = await _db.SavedScenarios.CountAsync(s => s.UserId == userId, ct);
+
+        return new UserProfileResponseDto(
+            UserId: user.Id,
+            Email: user.Email,
+            FullName: user.FullName,
+            Role: user.Role.ToString(),
+            CreatedAt: user.CreatedAt,
+            TotalSavedScenarios: scenarioCount,
+            Age: user.Age,
+            Stability: user.Stability,
+            MonthlyIncome: user.MonthlyIncome,
+            FixedMonthlyExpenses: user.FixedMonthlyExpenses,
+            CurrentMonthlyInstallments: user.CurrentMonthlyInstallments,
+            Savings: user.Savings,
+            DependentsCount: user.DependentsCount,
+            HasHealthInsurance: user.HasHealthInsurance,
+            SecondaryIncome: user.SecondaryIncome,
+            AvatarDataUrl: user.AvatarDataUrl
         );
     }
 

@@ -17,5 +17,6 @@ public record UserProfileResponseDto(
     decimal? Savings = null,
     int? DependentsCount = null,
     bool? HasHealthInsurance = null,
-    decimal? SecondaryIncome = null
+    decimal? SecondaryIncome = null,
+    string? AvatarDataUrl = null
 );

@@ -56,7 +56,7 @@ public class LoansController : ApiControllerBase
             return ValidationProblem(new ValidationProblemDetails(errors) { Title = title });
         }
 
-        var metrics = _service.AnalyzeAffordability(request!.Profile, request.Loan);
+        var metrics = _service.AnalyzeAffordability(request!.Profile, request.Loan, lang);
         return Ok(metrics);
     }
 
