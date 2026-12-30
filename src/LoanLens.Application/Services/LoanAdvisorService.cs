@@ -45,13 +45,13 @@ public class LoanAdvisorService : ILoanAdvisorService
         return _calculator.CalculateSchedule(loanDto.ToDomain());
     }
 
-    public AffordabilityMetrics AnalyzeAffordability(UserProfileDto profileDto, LoanInputDto loanDto)
+    public AffordabilityMetrics AnalyzeAffordability(UserProfileDto profileDto, LoanInputDto loanDto, string language = "en")
     {
         ArgumentNullException.ThrowIfNull(profileDto);
         ArgumentNullException.ThrowIfNull(loanDto);
 
         var installment = _calculator.CalculateMonthlyInstallment(loanDto.ToDomain());
-        return _affordabilityAnalyzer.Analyze(profileDto.ToDomain(), installment);
+        return _affordabilityAnalyzer.Analyze(profileDto.ToDomain(), installment, language);
     }
 
     public StressTestSummary RunStressTest(UserProfileDto profileDto, LoanInputDto loanDto, string language = "en")
@@ -86,7 +86,7 @@ public class LoanAdvisorService : ILoanAdvisorService
         var schedule = _calculator.CalculateSchedule(loan);
 
         // 2. Analyze Affordability
-        var affordability = _affordabilityAnalyzer.Analyze(profile, schedule.MonthlyInstallment);
+        var affordability = _affordabilityAnalyzer.Analyze(profile, schedule.MonthlyInstallment, effectiveLang);
 
         // 3. Stress Test
         var stressTest = _stressTestingEngine.RunAllScenarios(profile, loan, schedule.MonthlyInstallment, effectiveLang);

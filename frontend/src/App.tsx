@@ -750,7 +750,7 @@ export default function App() {
       </nav>
     </aside>
     <header className="sticky top-0 z-10 border-b border-line/80 bg-surface/88 backdrop-blur-md transition-colors">
-      <div className="mx-auto flex min-h-[72px] max-w-[1440px] items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-8">
+      <div className="flex min-h-[72px] w-full items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-10">
         <div className="flex min-w-0 items-center gap-3">
           <button type="button" className={`${button} px-2.5 xl:hidden`} aria-label={tr('Open navigation', 'فتح التنقل')} aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon name="menu"/></button>
           <button type="button" className="flex shrink-0 items-center rounded-xl py-1 transition duration-200 hover:opacity-95 motion-safe:hover:scale-[1.02]" onClick={() => go('analyze')} aria-label="LoanLens"><img src={theme === 'dark' ? '/logo-dark.png' : '/logo-light.png'} alt="LoanLens — Analyze • Plan • Borrow Smart" className="h-9 w-auto object-contain select-none sm:h-10" draggable={false}/></button>
@@ -766,7 +766,7 @@ export default function App() {
         </div>
       </div>
     </header>
-    <main id="main-content" className="mx-auto max-w-[1380px] px-4 py-6 sm:px-6 lg:px-8 lg:py-7">
+    <main id="main-content" className="w-full px-4 py-6 sm:px-6 lg:px-10 lg:py-7">
       {notice && <div role={notice.error ? 'alert' : 'status'} className={`mb-4 flex items-center justify-between gap-3 rounded-2xl border px-4 py-0.5 text-sm font-bold shadow-[0_6px_18px_var(--ll-card-shadow)] motion-safe:animate-pop-in ${notice.error ? 'border-danger-border bg-danger-bg text-danger-text' : 'border-mint-border bg-mint text-[var(--ll-accent-text)]'}`}><span>{notice.text}</span><button className="grid size-11 shrink-0 place-items-center rounded-lg" aria-label={tr('Dismiss message', 'إغلاق الرسالة')} onClick={() => setNotice(null)}><Icon name="cross" size={17}/></button></div>}
       <div key={page} className={page === 'analyze' ? undefined : 'motion-safe:animate-arrive'}>
         {page === 'analyze' ? analysisView() : page === 'tools' ? toolView() : page === 'market' ? marketView() : page === 'scenarios' ? savedView() : page === 'advisor' ? advisorView() : page === 'admin' ? adminView() : page === 'profile' ? profileView() : authView()}
