@@ -199,6 +199,33 @@ function Confirm({ title, text, dismiss, action, lang }: {title: string; text: s
   return <dialog ref={ref} onCancel={dismiss} className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-line bg-surface p-6 text-ink shadow-[0_20px_50px_var(--ll-card-shadow-hover)] backdrop:bg-[#050b08]/65 backdrop:backdrop-blur-[2px] motion-safe:animate-pop-in"><h2 className="text-xl font-extrabold">{title}</h2><p className="mt-2 text-sm text-muted">{text}</p><div className="mt-5 flex flex-wrap justify-end gap-2"><button autoFocus className={button} onClick={dismiss}>{lang === 'ar' ? 'إلغاء' : 'Cancel'}</button><button className={dangerButton} onClick={action}>{lang === 'ar' ? 'تأكيد الحذف' : 'Confirm deletion'}</button></div></dialog>
 }
 
+// Resize & center-crop uploaded avatar to a crisp 256x256 JPEG data URL (~15-25 KB)
+function resizeAvatar(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onerror = () => reject(new Error('Could not read image file.'))
+    reader.onload = () => {
+      const img = new Image()
+      img.onerror = () => reject(new Error('Invalid image file.'))
+      img.onload = () => {
+        const size = 256
+        const canvas = document.createElement('canvas')
+        canvas.width = size
+        canvas.height = size
+        const ctx = canvas.getContext('2d')
+        if (!ctx) { reject(new Error('Canvas unavailable.')); return }
+        const minSide = Math.min(img.width, img.height)
+        const sx = (img.width - minSide) / 2
+        const sy = (img.height - minSide) / 2
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size)
+        resolve(canvas.toDataURL('image/jpeg', 0.85))
+      }
+      img.src = String(reader.result)
+    }
+    reader.readAsDataURL(file)
+  })
+}
+
 // 10. Main LoanLens application orchestrating routing, auth, calculations, and API state
 export default function App() {
   const [lang, setLang] = useState<Lang>(new URLSearchParams(location.search).get('lang') === 'ar' ? 'ar' : 'en')
@@ -216,6 +243,9 @@ export default function App() {
   const [session, setSession] = useState<Data | null>(() => { try { return JSON.parse(sessionStorage.getItem('loanlens.session') || 'null') } catch { return null } })
   const activeSession = session && Date.parse(session.expiresAt) > Date.now() ? session : null
   const [me, setMe] = useState<Data | null>(null)
+  const [profileForm, setProfileForm] = useState<Data>({})
+  const [avatarDraft, setAvatarDraft] = useState<string | null | undefined>(undefined)
+  const avatarInputRef = useRef<HTMLInputElement>(null)
   const [errors, setErrors] = useState<Record<string, string[]>>({})
   const [notice, setNotice] = useState<{text: string; error: boolean} | null>(null)
   const [busy, setBusy] = useState('')
@@ -316,6 +346,11 @@ export default function App() {
     void run('profile', async () => {
       const data = await api('/api/auth/me')
       setMe(data)
+      setProfileForm({
+        fullName: data.fullName ?? '',
+        ...Object.fromEntries(profileFields.map(f => [f.key, data[f.key] ?? (f.type === 'checkbox' ? false : '')]))
+      })
+      setAvatarDraft(undefined)
       if (autofill) setProfile(previous => ({...previous, ...Object.fromEntries(profileFields.filter(f => data[f.key] != null || data.profile?.[f.key] != null).map(f => [f.key, data[f.key] ?? data.profile[f.key]]))}))
     })
   }
@@ -329,7 +364,7 @@ export default function App() {
   useEffect(() => {
     if (page === 'market') { setMarketData(null); loadMarket() }
     if (page === 'scenarios' && activeSession) void run('saved', fetchSaved)
-    if (page === 'profile' && activeSession) loadProfile()
+    if (activeSession && (page === 'profile' || !me)) loadProfile()
     if (page === 'admin' && activeSession?.role === 'Admin') void run('admin', fetchAdmin)
     if (page === 'advisor' && lastAiRequest && lastAiRequest.lang !== lang) {
       const updated = { ...lastAiRequest, analysisRequest: { ...lastAiRequest.analysisRequest, language: lang }, lang }
@@ -590,8 +625,103 @@ export default function App() {
     </>
   }
 
+  function profileView() {
+    if (!activeSession) {
+      return <>{heading(tr('My profile', 'ملفي الشخصي'), tr('Manage your account, photo, and financial profile.', 'أدر حسابك وصورتك وبياناتك المالية.'))}{blank('user', tr('Sign in to view your profile', 'سجّل الدخول لعرض ملفك'), '', <button className={primary} onClick={() => go('login')}>{tr('Sign in', 'تسجيل الدخول')}</button>)}</>
+    }
+    const displayName = me?.fullName || activeSession.fullName || activeSession.email || ''
+    const initials = displayName.trim().split(/\s+/).slice(0, 2).map((w: string) => w[0]?.toUpperCase() || '').join('') || 'U'
+    const currentAvatar = avatarDraft === undefined ? (me?.avatarDataUrl || null) : avatarDraft
+    const persistAvatar = (nextAvatar: string | null) => {
+      setAvatarDraft(nextAvatar)
+      void run('avatar', async () => {
+        const updated = await api('/api/auth/me', nextAvatar === null ? { removeAvatar: true } : { avatarDataUrl: nextAvatar }, 'PUT')
+        setMe(updated)
+        setAvatarDraft(undefined)
+        setNotice({
+          text: nextAvatar === null
+            ? tr('Profile photo removed.', 'تم حذف صورة البروفايل.')
+            : tr('Profile photo updated!', 'تم تحديث صورة البروفايل بنجاح!'),
+          error: false
+        })
+      })
+    }
+    const onPickAvatar = async (file?: File) => {
+      if (!file) return
+      if (!/^image\/(jpeg|jpg|png|webp)$/i.test(file.type)) {
+        setNotice({ text: tr('Please choose a JPEG, PNG, or WebP image.', 'اختر صورة بصيغة JPEG أو PNG أو WebP.'), error: true })
+        return
+      }
+      try {
+        const resized = await resizeAvatar(file)
+        persistAvatar(resized)
+      } catch {
+        setNotice({ text: tr('Could not load that image. Try another file.', 'تعذّر قراءة الصورة. جرّب صورة أخرى.'), error: true })
+      }
+    }
+    const saveProfile = (e: FormEvent<HTMLFormElement>) => {
+      e.preventDefault()
+      const cleaned = numeric(profileForm)
+      void run('profile-save', async () => {
+        const updated = await api('/api/auth/me', cleaned, 'PUT')
+        setMe(updated)
+        setProfileForm({
+          fullName: updated.fullName ?? '',
+          ...Object.fromEntries(profileFields.map(f => [f.key, updated[f.key] ?? (f.type === 'checkbox' ? false : '')]))
+        })
+        if (updated.fullName && activeSession.fullName !== updated.fullName) {
+          const nextSession = { ...activeSession, fullName: updated.fullName }
+          sessionStorage.setItem('loanlens.session', JSON.stringify(nextSession))
+          setSession(nextSession)
+        }
+        setNotice({ text: tr('Profile saved successfully!', 'تم حفظ بيانات ملفك الشخصي بنجاح!'), error: false })
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      })
+    }
+    return <>
+      {heading(tr('My profile', 'ملفي الشخصي'), tr('Update your photo, name, and financial details.', 'عدّل صورتك واسمك وبياناتك المالية.'))}
+      <div className="mx-auto max-w-3xl space-y-4">
+        <section className={`${panel} flex flex-wrap items-center gap-5 p-5 sm:p-6`}>
+          <div className="relative">
+            {currentAvatar ? (
+              <img src={currentAvatar} alt={displayName} className="size-24 rounded-full border-2 border-mint-border object-cover shadow-[0_6px_18px_var(--ll-card-shadow)]"/>
+            ) : (
+              <div className="grid size-24 place-items-center rounded-full border-2 border-mint-border bg-mint text-2xl font-extrabold text-accent shadow-[0_6px_18px_var(--ll-card-shadow)]">{initials}</div>
+            )}
+          </div>
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="truncate text-xl font-extrabold">{displayName}</h2>
+              <span className="rounded-full bg-mint px-2.5 py-0.5 text-xs font-extrabold text-[var(--ll-accent-text)]">{format(me?.role || activeSession.role, '', lang)}</span>
+            </div>
+            <p className="truncate text-sm font-semibold text-muted" dir="ltr">{me?.email || activeSession.email}</p>
+            {me?.totalSavedScenarios != null && <p className="text-xs font-bold text-muted">{tr('Saved scenarios:', 'السيناريوهات المحفوظة:')} {fmt(me.totalSavedScenarios, lang, 0)}</p>}
+            <div className="flex flex-wrap gap-2 pt-2">
+              <input ref={avatarInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={e => { void onPickAvatar(e.target.files?.[0]); e.target.value = '' }}/>
+              <button type="button" className={button} disabled={!!busy} onClick={() => avatarInputRef.current?.click()}>{busy === 'avatar' ? spinner : <Icon name="user" size={16}/>}{busy === 'avatar' ? tr('Saving photo…', 'جارٍ حفظ الصورة…') : currentAvatar ? tr('Change photo', 'تغيير الصورة') : tr('Upload photo', 'رفع صورة')}</button>
+              {currentAvatar && <button type="button" className={dangerOutline} disabled={!!busy} onClick={() => persistAvatar(null)}>{tr('Remove photo', 'حذف الصورة')}</button>}
+            </div>
+          </div>
+        </section>
+
+        <form onSubmit={saveProfile} className={`${panel} space-y-5 p-5 sm:p-6`}>
+          <BoxTitle icon="user" title={tr('Account & financial details', 'بيانات الحساب والملف المالي')} sub={tr('Changes are saved to your account and ready for loan analysis.', 'يتم حفظ التعديلات على حسابك لاستخدامها في التحليل.')}/>
+          {busy === 'profile' && loading()}
+          <Fields fields={[{key:'fullName', label:['Full name', 'الاسم الكامل'], type:'text', minLength:2, required:true}]} values={profileForm} set={setProfileForm} lang={lang} errors={errors}/>
+          <Fields fields={profileFields.map(f => ({...f, required:false, ...(f.options ? {options:['', ...f.options]} : {})}))} values={profileForm} set={setProfileForm} lang={lang} errors={errors}/>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+            <button type="submit" className={primary} disabled={!!busy}>{busy === 'profile-save' ? spinner : <Icon name="check" size={17}/>} {busy === 'profile-save' ? tr('Saving…', 'جارٍ الحفظ…') : tr('Save changes', 'حفظ التغييرات')}</button>
+            <button type="button" className={button} onClick={() => {signOut(); go('analyze')}}>{tr('Sign out', 'تسجيل الخروج')}</button>
+          </div>
+        </form>
+      </div>
+    </>
+  }
+
   const name = nav.find(item => item[0] === page)
   const headerTitle = name ? tr(name[2], name[3]) : page === 'admin' ? tr('Administration', 'الإدارة') : tr('Account', 'الحساب')
+  const navDisplayName = activeSession ? (me?.fullName || activeSession.fullName || activeSession.email || '') : ''
+  const navInitials = navDisplayName.trim().split(/\s+/).slice(0, 2).map((w: string) => w[0]?.toUpperCase() || '').join('') || 'U'
   return <div className="min-h-screen bg-canvas">
     <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-surface focus:p-3 focus:text-ink">{tr('Skip to content', 'انتقل إلى المحتوى')}</a>
     {menu && <button className="fixed inset-0 z-20 bg-[#050b08]/55 lg:hidden" aria-label={tr('Close navigation', 'إغلاق التنقل')} onClick={() => setMenu(false)}/>}
@@ -604,11 +734,11 @@ export default function App() {
       <div className="mt-auto pt-6"><div className="rounded-[14px] border border-line bg-surface-soft p-3.5 transition-colors hover:border-mint-border/80"><span className="grid size-8 place-items-center rounded-lg bg-mint text-accent"><Icon name="shield" size={17}/></span><p className="mt-2 text-sm font-extrabold">{tr('Built for better decisions', 'لقرارات مالية أفضل')}</p><p className="mt-1 text-sm leading-relaxed font-semibold text-muted">{tr('Designed around Egyptian lending benchmarks.', 'مبني حول معايير الإقراض المصرية.')}</p></div></div>
     </aside>
     <div className="lg:ms-[240px]">
-      <header className="sticky top-0 z-10 border-b border-line/80 bg-surface/85 backdrop-blur-md transition-colors"><div className="mx-auto flex min-h-[68px] max-w-[1500px] flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-7"><div className="flex items-center gap-2.5"><button className={`${button} px-2 lg:hidden`} aria-label={tr('Open navigation', 'فتح التنقل')} aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon name="menu"/></button><span className="hidden text-sm font-bold text-muted sm:inline">{tr('Workspace', 'مساحة العمل')}</span><span aria-hidden="true" className="hidden text-sm font-bold text-muted sm:inline">/</span><span className="text-sm font-extrabold">{headerTitle}</span></div><div className="flex flex-wrap items-center gap-2"><button type="button" className={`${button} shrink-0 px-3`} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? tr('Switch to light mode', 'التبديل للوضع الفاتح') : tr('Switch to dark mode', 'التبديل للوضع الداكن')} title={theme === 'dark' ? tr('Light mode', 'الوضع الفاتح') : tr('Dark mode', 'الوضع الداكن')}><span key={theme} className="inline-flex motion-safe:animate-pop-in"><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={17}/></span><span className="hidden sm:inline">{theme === 'dark' ? tr('Light', 'فاتح') : tr('Dark', 'داكن')}</span></button><button type="button" className={`${button} shrink-0`} onClick={() => setLang(lang === 'en' ? 'ar' : 'en')}><Icon name="globe" size={17}/><span lang={lang === 'en' ? 'ar' : 'en'}>{tr('العربية', 'English')}</span></button><button type="button" className={`${primary} shrink-0`} onClick={() => go(activeSession ? 'profile' : 'login')}><Icon name="user" size={17}/>{activeSession ? tr('My profile', 'ملفي الشخصي') : tr('Sign in', 'تسجيل الدخول')}</button></div></div></header>
+      <header className="sticky top-0 z-10 border-b border-line/80 bg-surface/85 backdrop-blur-md transition-colors"><div className="mx-auto flex min-h-[68px] max-w-[1500px] flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-7"><div className="flex items-center gap-2.5"><button className={`${button} px-2 lg:hidden`} aria-label={tr('Open navigation', 'فتح التنقل')} aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon name="menu"/></button><span className="hidden text-sm font-bold text-muted sm:inline">{tr('Workspace', 'مساحة العمل')}</span><span aria-hidden="true" className="hidden text-sm font-bold text-muted sm:inline">/</span><span className="text-sm font-extrabold">{headerTitle}</span></div><div className="flex flex-wrap items-center gap-2"><button type="button" className={`${button} shrink-0 px-3`} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? tr('Switch to light mode', 'التبديل للوضع الفاتح') : tr('Switch to dark mode', 'التبديل للوضع الداكن')} title={theme === 'dark' ? tr('Light mode', 'الوضع الفاتح') : tr('Dark mode', 'الوضع الداكن')}><span key={theme} className="inline-flex motion-safe:animate-pop-in"><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={17}/></span><span className="hidden sm:inline">{theme === 'dark' ? tr('Light', 'فاتح') : tr('Dark', 'داكن')}</span></button><button type="button" className={`${button} shrink-0`} onClick={() => setLang(lang === 'en' ? 'ar' : 'en')}><Icon name="globe" size={17}/><span lang={lang === 'en' ? 'ar' : 'en'}>{tr('العربية', 'English')}</span></button>{activeSession ? <button type="button" aria-label={tr('My profile', 'ملفي الشخصي')} onClick={() => go('profile')} className={`inline-flex min-h-11 shrink-0 items-center gap-2.5 rounded-full border py-1 ps-1 pe-3.5 text-sm font-extrabold text-ink transition duration-200 hover:border-accent/60 hover:bg-surface-soft ${page === 'profile' ? 'border-accent/70 bg-mint-soft' : 'border-line bg-surface'}`}>{me?.avatarDataUrl ? <img src={me.avatarDataUrl} alt={navDisplayName} className="size-8 rounded-full border border-mint-border object-cover"/> : <span className="grid size-8 place-items-center rounded-full bg-mint text-xs font-extrabold text-accent">{navInitials}</span>}<span className="max-w-[110px] truncate">{navDisplayName}</span></button> : <button type="button" className={`${primary} shrink-0`} onClick={() => go('login')}><Icon name="user" size={17}/>{tr('Sign in', 'تسجيل الدخول')}</button>}</div></div></header>
       <main id="main-content" className="mx-auto max-w-[1500px] px-4 py-5 sm:px-7 sm:py-6">
         {notice && <div role={notice.error ? 'alert' : 'status'} className={`mb-4 flex items-center justify-between gap-3 rounded-2xl border px-4 py-0.5 text-sm font-bold shadow-[0_6px_18px_var(--ll-card-shadow)] motion-safe:animate-pop-in ${notice.error ? 'border-danger-border bg-danger-bg text-danger-text' : 'border-mint-border bg-mint text-[var(--ll-accent-text)]'}`}><span>{notice.text}</span><button className="grid size-11 shrink-0 place-items-center rounded-lg" aria-label={tr('Dismiss message', 'إغلاق الرسالة')} onClick={() => setNotice(null)}><Icon name="cross" size={17}/></button></div>}
         <div key={page} className={page === 'analyze' ? undefined : 'motion-safe:animate-arrive'}>
-          {page === 'analyze' ? analysisView() : page === 'tools' ? toolView() : page === 'market' ? marketView() : page === 'scenarios' ? savedView() : page === 'advisor' ? advisorView() : page === 'admin' ? adminView() : page === 'profile' ? <>{heading(tr('My profile', 'ملفي الشخصي'), tr('View your account and financial information.', 'اعرض حسابك ومعلوماتك المالية.'))}{activeSession ? <div className={`${panel} space-y-4 p-5`}><Result data={Object.fromEntries(Object.entries(me || {fullName: activeSession.fullName, email: activeSession.email, role: activeSession.role, expiresAt: activeSession.expiresAt}).filter(([k]) => k !== 'userId' && k !== 'id'))} lang={lang}/>{busy === 'profile' && loading()}<button className={button} onClick={() => {signOut(); go('analyze')}}>{tr('Sign out', 'تسجيل الخروج')}</button></div> : blank('user', tr('Sign in to view your profile', 'سجّل الدخول لعرض ملفك'), '', <button className={primary} onClick={() => go('login')}>{tr('Sign in', 'تسجيل الدخول')}</button>)}</> : authView()}
+          {page === 'analyze' ? analysisView() : page === 'tools' ? toolView() : page === 'market' ? marketView() : page === 'scenarios' ? savedView() : page === 'advisor' ? advisorView() : page === 'admin' ? adminView() : page === 'profile' ? profileView() : authView()}
         </div>
       </main>
     </div>

@@ -70,6 +70,34 @@ public class AuthController : ApiControllerBase
         return Ok(profile);
     }
 
+    [HttpPut("me")]
+    [Authorize]
+    [ProducesResponseType(typeof(UserProfileResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> UpdateCurrentUser([FromBody] UpdateProfileRequestDto request, CancellationToken ct)
+    {
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(userIdClaim) || !Guid.TryParse(userIdClaim, out var userId))
+        {
+            return Unauthorized(new { message = "Invalid user token claims." });
+        }
+
+        try
+        {
+            var updated = await _authService.UpdateCurrentUserProfileAsync(userId, request, ct);
+            if (updated is null)
+            {
+                return NotFound(new { message = "User not found." });
+            }
+            return Ok(updated);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
     [HttpPost("forgot-password")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(PasswordResetResponseDto), StatusCodes.Status200OK)]
