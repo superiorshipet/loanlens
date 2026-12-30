@@ -15,6 +15,7 @@ public class LoanPdfReportService : IPdfReportService
         QuestPDF.Settings.License = LicenseType.Community;
         QuestPDF.Settings.UseSystemFonts = true;
         QuestPDF.Settings.ThrowOnMissingTextGlyphs = false;
+        QuestPDF.Settings.ThrowOnMissingFontFamilies = false;
 
         var fontPaths = new[]
         {
