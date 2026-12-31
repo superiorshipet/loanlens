@@ -10,6 +10,7 @@ using LoanLens.Infrastructure.Entities;
 using LoanLens.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
@@ -36,8 +37,17 @@ builder.Services.AddControllers()
     });
 
 // 4. Configure JWT Authentication
-var jwtSecret = builder.Configuration.GetValue<string>("Jwt:Secret") 
-                ?? "LoanLensSuperSecretKeyForJwtSigningMustBeVeryLongAndSecure2026!";
+var jwtSecret = builder.Configuration.GetValue<string>("Jwt:Secret");
+if (string.IsNullOrWhiteSpace(jwtSecret))
+{
+    if (!builder.Environment.IsDevelopment())
+        throw new InvalidOperationException("Jwt:Secret must be configured outside Development.");
+
+    // Development fallback only; tokens are intentionally invalidated on restart.
+    jwtSecret = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(64));
+}
+// Keep the token generator and request validator on the same key, including the development fallback.
+builder.Configuration["Jwt:Secret"] = jwtSecret;
 var jwtIssuer = builder.Configuration.GetValue<string>("Jwt:Issuer") ?? "LoanLens.Api";
 var jwtAudience = builder.Configuration.GetValue<string>("Jwt:Audience") ?? "LoanLens.Client";
 
@@ -65,6 +75,15 @@ builder.Services.AddAuthorization();
 
 // 5. Register RFC 7807 ProblemDetails
 builder.Services.AddProblemDetails();
+
+// Compress JSON responses without changing API contracts.
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.Providers.Add<BrotliCompressionProvider>();
+    options.Providers.Add<GzipCompressionProvider>();
+    options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(["application/problem+json"]);
+});
 
 // 6. Configure CORS
 builder.Services.AddCors(options =>
@@ -137,6 +156,7 @@ app.Use(async (context, next) =>
 app.UseRouting();
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseExceptionHandler();
+app.UseResponseCompression();
 app.UseCors();
 app.UseRateLimiter();
 app.UseAuthentication();
@@ -165,15 +185,17 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<LoanLensDbContext>();
     db.Database.Migrate();
 
-    // Seed default admin user if no users exist
-    if (!db.Users.Any())
+    // Admin creation is opt-in. Never ship or silently create a known password.
+    var adminEmail = app.Configuration["Admin:Email"]?.Trim().ToLowerInvariant();
+    var adminPassword = app.Configuration["Admin:Password"];
+    if (!string.IsNullOrWhiteSpace(adminEmail) && !string.IsNullOrWhiteSpace(adminPassword) && !db.Users.Any())
     {
         db.Users.Add(new UserEntity
         {
             Id = Guid.NewGuid(),
-            Email = "admin@loanlens.com",
+            Email = adminEmail,
             FullName = "System Administrator",
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword("Admin@123456"),
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword(adminPassword),
             Role = LoanLens.Domain.Enums.UserRole.Admin,
             IsActive = true,
             CreatedAt = DateTime.UtcNow
