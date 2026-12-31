@@ -1,6 +1,14 @@
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 // 1. Import typed API client, local preview math, and bilingual field dictionaries
 import { request, ApiError, estimate, numeric, loanFields, profileFields, optionFields, enumLabels, labels, type Data, type Field, type Lang } from './loan'
+import AnalysisPage from './pages/AnalysisPage'
+import ToolsPage from './pages/ToolsPage'
+import MarketPage from './pages/MarketPage'
+import ScenariosPage from './pages/ScenariosPage'
+import AdvisorPage from './pages/AdvisorPage'
+import AuthPage from './pages/AuthPage'
+import AdminPage from './pages/AdminPage'
+import ProfilePage from './pages/ProfilePage'
 
 const LazyResult = lazy(() => import('./components/Result'))
 
@@ -799,7 +807,7 @@ export default function App() {
       {notice && <div role={notice.error ? 'alert' : 'status'} className={`mb-4 flex items-center justify-between gap-3 rounded-2xl border px-4 py-0.5 text-sm font-bold shadow-[0_6px_18px_var(--ll-card-shadow)] motion-safe:animate-pop-in ${notice.error ? 'border-danger-border bg-danger-bg text-danger-text' : 'border-mint-border bg-mint text-[var(--ll-accent-text)]'}`}><span>{notice.text}</span><button className="grid size-11 shrink-0 place-items-center rounded-lg" aria-label={tr('Dismiss message', 'إغلاق الرسالة')} onClick={() => setNotice(null)}><Icon name="cross" size={17}/></button></div>}
       <Suspense fallback={<div role="status" className="rounded-xl bg-mint-soft p-3 text-sm font-bold text-accent">{tr('Loading report tools…', 'جارٍ تحميل أدوات التقرير…')}</div>}>
         <div key={page} className={page === 'analyze' ? undefined : 'motion-safe:animate-arrive'}>
-          {page === 'analyze' ? analysisView() : page === 'tools' ? toolView() : page === 'market' ? marketView() : page === 'scenarios' ? savedView() : page === 'advisor' ? advisorView() : page === 'admin' ? adminView() : page === 'profile' ? profileView() : authView()}
+          {page === 'analyze' ? <AnalysisPage>{analysisView()}</AnalysisPage> : page === 'tools' ? <ToolsPage>{toolView()}</ToolsPage> : page === 'market' ? <MarketPage>{marketView()}</MarketPage> : page === 'scenarios' ? <ScenariosPage>{savedView()}</ScenariosPage> : page === 'advisor' ? <AdvisorPage>{advisorView()}</AdvisorPage> : page === 'admin' ? <AdminPage>{adminView()}</AdminPage> : page === 'profile' ? <ProfilePage>{profileView()}</ProfilePage> : <AuthPage>{authView()}</AuthPage>}
         </div>
       </Suspense>
     </main>
