@@ -58,16 +58,16 @@ public class BankRatesService : IBankRatesService
         var mortgageRates = rates.Where(r => r.Category == "Mortgage").ToList();
 
         var summary = new BankRatesSummaryDto(
-            CbeLendingRate: 28.25m,
-            CbeDepositRate: 27.25m,
-            CbeMainOperationRate: 27.75m,
+            CbeLendingRate: 21.00m,
+            CbeDepositRate: 20.00m,
+            CbeMainOperationRate: 20.50m,
             AveragePersonalLoanRate: personalRates.Count > 0 ? Math.Round(personalRates.Average(r => r.RatePercentage), 2) : 27.5m,
             AverageAutoLoanRate: autoRates.Count > 0 ? Math.Round(autoRates.Average(r => r.RatePercentage), 2) : 27.8m,
             AverageMortgageRate: mortgageRates.Count > 0 ? Math.Round(mortgageRates.Average(r => r.RatePercentage), 2) : 26.0m,
             Rates: rates,
             AsOfDate: asOf,
-            MarketStatus: "Monetary Policy Committee (MPC) Active Corridor",
-            MarketStatusAr: "أسعار الفائدة الحالية وفق قرارات لجنة السياسة النقدية بالبنك المركزي المصري"
+            MarketStatus: "CBE Corridor Fallback Benchmark (Dec 2026 MPC)",
+            MarketStatusAr: "أسعار البنك المركزي الاحتياطية وفق قرار لجنة السياسة النقدية (ديسمبر 2026)"
         );
 
         await _cacheService.SetAsync(CacheKey, summary, TimeSpan.FromHours(12), ct);
@@ -84,9 +84,9 @@ public class BankRatesService : IBankRatesService
                 BankName: "Central Bank of Egypt (CBE)",
                 BankNameAr: "البنك المركزي المصري",
                 Category: "Corridor",
-                RatePercentage: 28.25m,
-                MinRatePercentage: 27.25m,
-                MaxRatePercentage: 28.25m,
+                RatePercentage: 21.00m,
+                MinRatePercentage: 20.00m,
+                MaxRatePercentage: 21.00m,
                 RateType: "Overnight Lending / Corridor",
                 AdminFeePercentage: 0m,
                 MaxTenorYears: 0,
@@ -99,9 +99,9 @@ public class BankRatesService : IBankRatesService
                 BankName: "Central Bank of Egypt (CBE)",
                 BankNameAr: "البنك المركزي المصري",
                 Category: "Corridor",
-                RatePercentage: 27.25m,
-                MinRatePercentage: 27.25m,
-                MaxRatePercentage: 27.25m,
+                RatePercentage: 20.00m,
+                MinRatePercentage: 20.00m,
+                MaxRatePercentage: 20.00m,
                 RateType: "Overnight Deposit / Corridor",
                 AdminFeePercentage: 0m,
                 MaxTenorYears: 0,

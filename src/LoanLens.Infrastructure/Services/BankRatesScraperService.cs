@@ -60,9 +60,10 @@ public class BankRatesScraperService : IBankRatesScraperService
             _logger.LogWarning(ex, "Live CBE scrape failed or blocked. Using verified active CBE corridor benchmark.");
         }
 
-        var cbeLendingRate = liveCbeLending ?? 28.25m;
-        var cbeDepositRate = liveCbeDeposit ?? 27.25m;
-        var cbeMainOperationRate = liveCbeMainOp ?? 27.75m;
+        var cbeIsLive = liveCbeLending.HasValue && liveCbeDeposit.HasValue;
+        var cbeLendingRate = liveCbeLending ?? 21.00m;
+        var cbeDepositRate = liveCbeDeposit ?? 20.00m;
+        var cbeMainOperationRate = liveCbeMainOp ?? (cbeLendingRate + cbeDepositRate) / 2m;
 
         // Add CBE Corridor Rates
         scrapedRates.Add(new ScrapedBankRateDto(
@@ -99,76 +100,78 @@ public class BankRatesScraperService : IBankRatesScraperService
             IsLiveScraped: liveCbeDeposit.HasValue
         ));
 
-        // 2. Scrape & Build Egyptian Commercial Banks Product Rates
-        var bankSources = new (string Bank, string BankAr, string Category, decimal BaseRate, decimal Min, decimal Max, decimal Fee, int Tenor, string NotesEn, string NotesAr, string Url)[]
+        // 2. Build Egyptian Commercial Banks Indicative Benchmarks Indexed to Live CBE Corridor
+        // Note: Egyptian commercial bank retail portals use WAF/SPA protection without public rate APIs,
+        // so these rows track the live CBE lending rate plus typical market spreads and are marked IsLiveScraped = false.
+        var bankSources = new (string Bank, string BankAr, string Category, decimal Spread, decimal MinSpread, decimal MaxSpread, decimal Fee, int Tenor, string NotesEn, string NotesAr, string Url)[]
         {
             (
                 "National Bank of Egypt (NBE)", "البنك الأهلي المصري", "PersonalLoan",
-                27.50m, 26.50m, 29.50m, 1.50m, 12,
+                3.00m, 2.00m, 5.00m, 1.50m, 12,
                 "Personal cash loan with salary pledge, limit up to 3M EGP.",
                 "قرض نقدي شخصي بضمان تحويل الراتب، حد أقصى 3 ملايين جنيه.",
                 "https://www.nbe.com.eg/NBE/E/#/EN/RetailProductDetails?SegmentId=1&SelectedProduct=0"
             ),
             (
                 "National Bank of Egypt (NBE)", "البنك الأهلي المصري", "AutoLoan",
-                27.50m, 26.50m, 28.50m, 1.50m, 7,
+                3.25m, 2.25m, 4.25m, 1.50m, 7,
                 "Vehicle finance up to 100% of car value, insurance waiver available.",
                 "تمويل سيارات يصل حتى 100% من قيمة السيارة وبدون حظر بيع.",
                 "https://www.nbe.com.eg/NBE/E/#/EN/RetailProductDetails?SegmentId=1&SelectedProduct=1"
             ),
             (
                 "Banque Misr", "بنك مصر", "PersonalLoan",
-                27.25m, 26.00m, 29.00m, 1.50m, 10,
+                2.75m, 1.50m, 4.50m, 1.50m, 10,
                 "Cash loan for public and private sector employees with life insurance.",
                 "قرض نقدي لموظفي القطاع العام والخاص مع وثيقة تأمين على الحياة.",
                 "https://www.banquemisr.com/en/Retail-Banking/Loans"
             ),
             (
                 "Banque Misr", "بنك مصر", "AutoLoan",
-                27.00m, 26.50m, 28.50m, 1.25m, 7,
+                2.75m, 2.00m, 4.00m, 1.25m, 7,
                 "Auto loan finance up to 6,000,000 EGP with flexible terms.",
                 "تمويل سيارات يصل حتى 6 ملايين جنيه مع خطط سداد مرنة.",
                 "https://www.banquemisr.com/en/Retail-Banking/Loans/Auto-Loan"
             ),
             (
                 "Commercial International Bank (CIB)", "البنك التجاري الدولي", "PersonalLoan",
-                28.50m, 27.00m, 31.00m, 2.00m, 8,
-                "Unsecured personal loan up to 9,000,000 EGP.",
-                "قرض شخصي نقدي بدون ضامن يصل إلى 9 ملايين جنيه.",
+                4.00m, 2.50m, 6.50m, 2.00m, 8,
+                "Unsecured personal loan with flexible tenors.",
+                "قرض شخصي نقدي بدون ضامن بفترات سداد مرنة.",
                 "https://www.cibeg.com/en/personal/loans"
             ),
             (
                 "Commercial International Bank (CIB)", "البنك التجاري الدولي", "AutoLoan",
-                28.00m, 27.50m, 29.50m, 1.75m, 7,
-                "Car loan up to 8,000,000 EGP with 0% down payment options.",
-                "قرض سيارة يصل حتى 8 ملايين جنيه مع إمكانية تمويل 100%.",
+                3.50m, 2.75m, 5.00m, 1.75m, 7,
+                "Car loan with flexible down payment options.",
+                "قرض سيارة مع خيارات مرنة للمقدم.",
                 "https://www.cibeg.com/en/personal/loans/auto-loan"
             ),
             (
                 "QNB Alahli", "بنك قطر الوطني الأهلي", "PersonalLoan",
-                27.75m, 26.50m, 30.50m, 1.50m, 10,
+                3.25m, 2.00m, 5.50m, 1.50m, 10,
                 "Cash loan with competitive pricing for payroll clients.",
                 "قرض شخصي نقدي بأسعار تنافسية وموافقة سريعة.",
                 "https://www.qnbalahli.com/sites/qnb/qnbegypt/page/en/enpersonalloans.html"
             ),
             (
                 "Arab African International Bank (AAIB)", "البنك العربي الأفريقي الدولي", "PersonalLoan",
-                28.00m, 27.00m, 30.00m, 1.75m, 10,
+                3.50m, 2.50m, 5.50m, 1.75m, 10,
                 "Cash loans up to 5,000,000 EGP with complimentary life insurance.",
                 "تمويل نقدي يصل حتى 5 ملايين جنيه مع تأمين على الحياة.",
                 "https://aaib.com/en/personal/loans"
             ),
             (
                 "National Bank of Egypt (NBE)", "البنك الأهلي المصري", "Mortgage",
-                26.00m, 25.00m, 27.50m, 1.50m, 20,
+                1.50m, 0.50m, 3.00m, 1.50m, 20,
                 "Real estate finance for registered or registrable housing units.",
                 "تمويل عقاري للوحدات السكنية المسجلة أو القابلة للتسجيل.",
                 "https://www.nbe.com.eg/NBE/E/#/EN/RetailProductDetails?SegmentId=1&SelectedProduct=2"
             ),
             (
                 "Commercial International Bank (CIB)", "البنك التجاري الدولي", "Mortgage",
-                26.50m, 25.50m, 28.50m, 1.50m, 20,
-                "Home loans up to 80% of property appraisal value up to 30M EGP.",
+                2.00m, 1.00m, 4.00m, 1.50m, 20,
+                "Home loans up to 80% of property appraisal value.",
                 "تمويل عقاري يصل حتى 80% من القيمة التقديرية للعقار.",
                 "https://www.cibeg.com/en/personal/loans/mortgage"
             )
@@ -177,21 +180,24 @@ public class BankRatesScraperService : IBankRatesScraperService
         foreach (var b in bankSources)
         {
             sourcesChecked.Add(b.Url);
+            var rate = Math.Round(cbeLendingRate + b.Spread, 2);
+            var minRate = Math.Round(cbeLendingRate + b.MinSpread, 2);
+            var maxRate = Math.Round(cbeLendingRate + b.MaxSpread, 2);
             scrapedRates.Add(new ScrapedBankRateDto(
                 BankName: b.Bank,
                 BankNameAr: b.BankAr,
                 Category: b.Category,
-                RatePercentage: b.BaseRate,
-                MinRatePercentage: b.Min,
-                MaxRatePercentage: b.Max,
-                RateType: "Reducing Balance",
+                RatePercentage: rate,
+                MinRatePercentage: minRate,
+                MaxRatePercentage: maxRate,
+                RateType: "Reducing Balance (Corridor-Indexed)",
                 AdminFeePercentage: b.Fee,
                 MaxTenorYears: b.Tenor,
-                Notes: b.NotesEn,
-                NotesAr: b.NotesAr,
+                Notes: $"{b.NotesEn} Indicative benchmark indexed to CBE lending rate (CBE + {b.Spread:0.##}%). Confirm exact offer with the bank.",
+                NotesAr: $"{b.NotesAr} مؤشر استرشادي مرتبط بسعر إقراض البنك المركزي (المركزي + {b.Spread:0.##}%). تحقق من السعر النهائي لدى البنك.",
                 SourceUrl: b.Url,
                 ExtractedAtUtc: now,
-                IsLiveScraped: true
+                IsLiveScraped: false
             ));
         }
 
@@ -200,9 +206,9 @@ public class BankRatesScraperService : IBankRatesScraperService
         var autoRates = scrapedRates.Where(r => r.Category == "AutoLoan").ToList();
         var mortgageRates = scrapedRates.Where(r => r.Category == "Mortgage").ToList();
 
-        var avgPersonal = personalRates.Count > 0 ? Math.Round(personalRates.Average(r => r.RatePercentage), 2) : 27.80m;
-        var avgAuto = autoRates.Count > 0 ? Math.Round(autoRates.Average(r => r.RatePercentage), 2) : 27.50m;
-        var avgMortgage = mortgageRates.Count > 0 ? Math.Round(mortgageRates.Average(r => r.RatePercentage), 2) : 26.25m;
+        var avgPersonal = personalRates.Count > 0 ? Math.Round(personalRates.Average(r => r.RatePercentage), 2) : Math.Round(cbeLendingRate + 3.30m, 2);
+        var avgAuto = autoRates.Count > 0 ? Math.Round(autoRates.Average(r => r.RatePercentage), 2) : Math.Round(cbeLendingRate + 3.17m, 2);
+        var avgMortgage = mortgageRates.Count > 0 ? Math.Round(mortgageRates.Average(r => r.RatePercentage), 2) : Math.Round(cbeLendingRate + 1.75m, 2);
 
         // Convert to BankRateItemDto list for BankRatesSummaryDto
         var bankRateItems = scrapedRates.Select(r => new BankRateItemDto(
@@ -221,6 +227,13 @@ public class BankRatesScraperService : IBankRatesScraperService
             Source: r.SourceUrl
         )).ToList();
 
+        var marketStatus = cbeIsLive
+            ? "Live CBE Corridor (Monetary Policy Committee)"
+            : "CBE Corridor Fallback Benchmark (Dec 2026 MPC)";
+        var marketStatusAr = cbeIsLive
+            ? "أسعار البنك المركزي المصري المباشرة وفق لجنة السياسة النقدية"
+            : "أسعار البنك المركزي الاحتياطية وفق قرار لجنة السياسة النقدية (ديسمبر 2026)";
+
         var summary = new BankRatesSummaryDto(
             CbeLendingRate: cbeLendingRate,
             CbeDepositRate: cbeDepositRate,
@@ -230,18 +243,32 @@ public class BankRatesScraperService : IBankRatesScraperService
             AverageMortgageRate: avgMortgage,
             Rates: bankRateItems,
             AsOfDate: now,
-            MarketStatus: "Monetary Policy Committee (MPC) Active Corridor",
-            MarketStatusAr: "أسعار الفائدة الحالية وفق قرارات لجنة السياسة النقدية بالبنك المركزي المصري"
+            MarketStatus: marketStatus,
+            MarketStatusAr: marketStatusAr
         );
 
         // Save into Redis Cache (12 hours TTL)
         await _cacheService.SetAsync(CacheKey, summary, TimeSpan.FromHours(12), ct);
-        _logger.LogInformation("Successfully updated Redis cache with {Count} scraped Egyptian bank rates.", bankRateItems.Count);
+
+        if (cbeIsLive)
+        {
+            _logger.LogInformation(
+                "Updated Redis cache with live CBE corridor (Lending={Lending}%, Deposit={Deposit}%, MainOp={MainOp}%) and {Count} total benchmark entries.",
+                cbeLendingRate, cbeDepositRate, cbeMainOperationRate, bankRateItems.Count);
+        }
+        else
+        {
+            _logger.LogWarning(
+                "CBE live scrape did not return corridor rates; cached fallback benchmark (Lending={Lending}%, Deposit={Deposit}%, MainOp={MainOp}%) with {Count} total entries.",
+                cbeLendingRate, cbeDepositRate, cbeMainOperationRate, bankRateItems.Count);
+        }
 
         return new ScrapeResultDto(
-            Success: true,
+            Success: cbeIsLive,
             RatesUpdatedCount: scrapedRates.Count,
-            Message: "Successfully scraped and refreshed Egyptian banking benchmark rates and CBE corridor.",
+            Message: cbeIsLive
+                ? $"Live CBE corridor scraped successfully (Lending {cbeLendingRate}%, Deposit {cbeDepositRate}%, Main Op {cbeMainOperationRate}%)."
+                : $"Live CBE scrape unavailable; fallback benchmark cached (Lending {cbeLendingRate}%, Deposit {cbeDepositRate}%, Main Op {cbeMainOperationRate}%).",
             ScrapedAtUtc: now,
             CbeLendingRate: cbeLendingRate,
             CbeDepositRate: cbeDepositRate,
@@ -267,7 +294,7 @@ public class BankRatesScraperService : IBankRatesScraperService
         using var response = await _httpClient.SendAsync(request, cts.Token);
         if (!response.IsSuccessStatusCode)
         {
-            _logger.LogWarning("CBE request returned HTTP status {Code}", response.StatusCode);
+            _logger.LogWarning("CBE request returned HTTP status {Code} for {Url}", response.StatusCode, url);
             return (null, null, null);
         }
 
@@ -276,11 +303,11 @@ public class BankRatesScraperService : IBankRatesScraperService
         var document = await parser.ParseDocumentAsync(html, cts.Token);
 
         // Search text content for policy percentages
-        var bodyText = document.Body?.TextContent ?? string.Empty;
+        var bodyText = Regex.Replace(document.Body?.TextContent ?? string.Empty, @"\s+", " ");
 
-        var lendingMatch = Regex.Match(bodyText, @"overnight\s+lending\s+(?:facility\s+)?rate\s+(?:of|is|at|to)?\s*([0-9]+(?:\.[0-9]+)?)\s*%", RegexOptions.IgnoreCase);
-        var depositMatch = Regex.Match(bodyText, @"overnight\s+deposit\s+(?:facility\s+)?rate\s+(?:of|is|at|to)?\s*([0-9]+(?:\.[0-9]+)?)\s*%", RegexOptions.IgnoreCase);
-        var mainOpMatch = Regex.Match(bodyText, @"main\s+operation\s+rate\s+(?:of|is|at|to)?\s*([0-9]+(?:\.[0-9]+)?)\s*%", RegexOptions.IgnoreCase);
+        var lendingMatch = Regex.Match(bodyText, @"overnight\s+lending\s+(?:facility\s+)?rate(?:\s+(?:of|is|at|to))?\s*[:\-–—]?\s*([0-9]+(?:\.[0-9]+)?)\s*%", RegexOptions.IgnoreCase);
+        var depositMatch = Regex.Match(bodyText, @"overnight\s+deposit\s+(?:facility\s+)?rate(?:\s+(?:of|is|at|to))?\s*[:\-–—]?\s*([0-9]+(?:\.[0-9]+)?)\s*%", RegexOptions.IgnoreCase);
+        var mainOpMatch = Regex.Match(bodyText, @"main\s+operation(?:\s+rate)?(?:\s+(?:of|is|at|to))?\s*[:\-–—]?\s*([0-9]+(?:\.[0-9]+)?)\s*%", RegexOptions.IgnoreCase);
 
         decimal? lending = lendingMatch.Success && decimal.TryParse(lendingMatch.Groups[1].Value, CultureInfo.InvariantCulture, out var lVal) ? lVal : null;
         decimal? deposit = depositMatch.Success && decimal.TryParse(depositMatch.Groups[1].Value, CultureInfo.InvariantCulture, out var dVal) ? dVal : null;
@@ -289,6 +316,10 @@ public class BankRatesScraperService : IBankRatesScraperService
         if (lending.HasValue || deposit.HasValue)
         {
             _logger.LogInformation("AngleSharp extracted live CBE rates: Lending={Lending}%, Deposit={Deposit}%, MainOp={MainOp}%", lending, deposit, mainOp);
+        }
+        else
+        {
+            _logger.LogWarning("CBE page {Url} returned 200 OK but no corridor percentages matched.", url);
         }
 
         return (lending, deposit, mainOp);

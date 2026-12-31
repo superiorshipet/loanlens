@@ -163,10 +163,10 @@ public class IdentityAndMarketRatesTests
 
         // Assert
         Assert.NotNull(result);
-        Assert.Equal(28.25m, result.CbeLendingRate);
-        Assert.Equal(27.25m, result.CbeDepositRate);
-        Assert.Equal(27.75m, result.CbeMainOperationRate);
-        Assert.True(result.AveragePersonalLoanRate > 25m);
+        Assert.Equal(21.00m, result.CbeLendingRate);
+        Assert.Equal(20.00m, result.CbeDepositRate);
+        Assert.Equal(20.50m, result.CbeMainOperationRate);
+        Assert.True(result.AveragePersonalLoanRate > result.CbeLendingRate);
         Assert.NotEmpty(result.Rates);
 
         // Ensure key banks are present
@@ -195,8 +195,8 @@ public class IdentityAndMarketRatesTests
         Assert.NotNull(scrapeResult);
         Assert.True(scrapeResult.Success);
         Assert.True(scrapeResult.RatesUpdatedCount > 0);
-        Assert.Equal(28.25m, scrapeResult.CbeLendingRate);
-        Assert.Equal(27.25m, scrapeResult.CbeDepositRate);
+        Assert.Equal(21.00m, scrapeResult.CbeLendingRate);
+        Assert.Equal(20.00m, scrapeResult.CbeDepositRate);
         Assert.NotEmpty(scrapeResult.ExtractedRates);
         Assert.NotEmpty(scrapeResult.SourcesChecked);
         Assert.Contains("AngleSharp", scrapeResult.ScraperEngine);
@@ -294,7 +294,7 @@ public class IdentityAndMarketRatesTests
         Assert.Equal(1, dashboard.UserStats.AdminUsers);
         Assert.Equal(1, dashboard.UserStats.StandardUsers);
         Assert.Equal(2, dashboard.RecentUsers.Count);
-        Assert.Equal(28.25m, dashboard.MarketStats.CbeLendingRate);
+        Assert.Equal(21.00m, dashboard.MarketStats.CbeLendingRate);
     }
 
     [Fact]

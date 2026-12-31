@@ -653,13 +653,13 @@ public class AuthService : IAuthService
     private static AdminMarketStatsDto BuildDefaultMarketStats(DateTime now)
     {
         return new AdminMarketStatsDto(
-            CbeLendingRate: 28.25m,
-            CbeDepositRate: 27.25m,
-            CbeMainOperationRate: 27.75m,
+            CbeLendingRate: 21.00m,
+            CbeDepositRate: 20.00m,
+            CbeMainOperationRate: 20.50m,
             AveragePersonalLoanRate: 27.80m,
             AverageAutoLoanRate: 27.50m,
             AverageMortgageRate: 26.00m,
-            MarketStatus: "Monetary Policy Committee Active Corridor",
+            MarketStatus: "CBE Corridor Fallback Benchmark (Dec 2026 MPC)",
             CacheStatus: "In-Memory Fallback Active",
             RatesLastRefreshed: now
         );
