@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 // 1. Import typed API client, local preview math, and bilingual field dictionaries
 import { request, ApiError, estimate, numeric, loanFields, profileFields, optionFields, enumLabels, labels, type Data, type Field, type Lang } from './loan'
+
+const LazyResult = lazy(() => import('./components/Result'))
 
 // 2. Inline geometric SVG icon library (consistent stroke weight across sidebar and cards)
 const icons: Record<string, ReactNode> = {
@@ -164,13 +166,13 @@ function Histogram({ values, lang }: {values: [string, number][]; lang: Lang}) {
   return <div className="space-y-2" role="group" aria-label={lang === 'ar' ? 'مخطط النتائج' : 'Results chart'}>{values.map(([k, v]) => <div className="grid grid-cols-[minmax(48px,1fr)_3fr_minmax(45px,auto)] items-center gap-3 text-sm" key={k}><span className="break-words">{k}</span><div className="h-2 rounded-full bg-mint"><div className="h-full origin-left rounded-full bg-pine transition-[width] duration-500 motion-safe:animate-grow rtl:origin-right" style={{width: `${Math.abs(v) / max * 100}%`}}/></div><strong>{fmt(v, lang, 2)}</strong></div>)}</div>
 }
 // 8. Recursive smart result renderer for all backend report objects and histograms
-function Result({ data, lang }: {data: unknown; lang: Lang}) {
+function ResultLegacy({ data, lang }: {data: unknown; lang: Lang}) {
   if (data == null) return <p className="text-sm text-muted">—</p>
   if (Array.isArray(data)) {
     if (!data.length) return <p className="text-sm text-muted">{lang === 'ar' ? 'لا توجد نتائج.' : 'No results available.'}</p>
     if (data.every(v => typeof v !== 'object')) return <ul className="list-disc space-y-2 ps-5 text-sm">{data.map((v, i) => <li key={i}>{format(v, '', lang)}</li>)}</ul>
     if (data.every(v => v && Object.values(v).every(entry => entry === null || typeof entry !== 'object'))) return <DetailTable items={data} lang={lang}/>
-    return <div className="space-y-3">{data.map((item, i) => <div key={i} className="rounded-xl border border-line p-3"><Result data={item} lang={lang}/></div>)}</div>
+    return <div className="space-y-3">{data.map((item, i) => <div key={i} className="rounded-xl border border-line p-3"><ResultLegacy data={item} lang={lang}/></div>)}</div>
   }
   if (typeof data !== 'object') return <p className="text-sm">{format(data, '', lang)}</p>
   const entries = Object.entries(data).filter(([key]) => !/^(token|password|newPassword|disclaimer|modelUsed|generatedAtUtc)$/i.test(key))
@@ -183,9 +185,12 @@ function Result({ data, lang }: {data: unknown; lang: Lang}) {
     {balances.length > 0 && <div className="space-y-3"><Histogram lang={lang} values={[[label('totalPrincipal', lang), Number(d.totalPrincipal)], [label('totalInterest', lang), Number(d.totalInterest)]]}/><svg role="img" aria-label={lang === 'ar' ? 'تناقص الرصيد' : 'Declining loan balance'} viewBox="0 0 300 80" preserveAspectRatio="none" className="h-24 w-full rounded-xl bg-canvas p-2"><path d={`M0 5 ${balances.map((row, i) => `L${(i + 1) / balances.length * 300} ${5 + (1 - Math.max(0, Number(row.endingBalance)) / Math.max(1, Number(d.totalPrincipal))) * 68}`).join(' ')} V80 H0Z`} fill="var(--ll-mint)"/><polyline points={`0,5 ${balances.map((row, i) => `${(i + 1) / balances.length * 300},${5 + (1 - Math.max(0, Number(row.endingBalance)) / Math.max(1, Number(d.totalPrincipal))) * 68}`).join(' ')}`} fill="none" stroke="var(--ll-accent)" strokeWidth="2" vectorEffect="non-scaling-stroke"/></svg></div>}
     {d.legalMaxPrincipal != null && <Histogram lang={lang} values={[[label('legalMaxPrincipal', lang), d.legalMaxPrincipal], [label('safeRecommendedPrincipal', lang), d.safeRecommendedPrincipal]]}/>}
     {Array.isArray(d.scenarios) && d.scenarios[0]?.shiftLabel != null && <div className="space-y-4"><Histogram lang={lang} values={d.scenarios.map((v: Data) => [String(v.shiftLabel), Number(v.monthlyInstallment)])}/><Histogram lang={lang} values={d.scenarios.map((v: Data) => [String(v.shiftLabel), Number(v.totalInterestPaid)])}/></div>}
-    {complex.map(([k, v]) => <section className="min-w-0" key={k}><h3 className="mb-2 text-sm font-extrabold">{label(k, lang)}</h3>{/(Distribution|Breakdown)$/.test(k) && !Array.isArray(v) ? <Histogram lang={lang} values={Object.entries(v as Data).map(([key, val]) => [format(key, '', lang), Number(val)])}/> : <Result data={v} lang={lang}/>}</section>)}
+    {complex.map(([k, v]) => <section className="min-w-0" key={k}><h3 className="mb-2 text-sm font-extrabold">{label(k, lang)}</h3>{/(Distribution|Breakdown)$/.test(k) && !Array.isArray(v) ? <Histogram lang={lang} values={Object.entries(v as Data).map(([key, val]) => [format(key, '', lang), Number(val)])}/> : <ResultLegacy data={v} lang={lang}/>}</section>)}
   </div>
 }
+
+// Report tables and charts are loaded only when a result is actually rendered.
+const Result = LazyResult
 
 // 9. Accessible native <dialog> confirmation modal for destructive Admin actions
 function Confirm({ title, text, dismiss, action, lang }: {title: string; text: string; dismiss: () => void; action: () => void; lang: Lang}) {
@@ -427,7 +432,6 @@ export default function App() {
     else if (tool === 'rate-sensitivity') payload = {loan: numeric(loan), language: lang}
     if (tool === 'monte-carlo') payload = {...payload, iterations: Number(options.iterations || 5000), options: numeric(options)}
     if (tool === 'borrowing-capacity') payload = {profile: numeric(profile), targetInterestRatePercentage: Number(target.targetInterestRatePercentage), targetTenorMonths: Number(target.targetTenorMonths), calculationMethod: target.calculationMethod, language: lang}
-    if (tool === 'debt-consolidation') payload = {profile: numeric(profile), existingDebts: debts.map(numeric), targetOffer: numeric(target), language: lang}
     if (tool === 'compare') payload = {scenarioA: body(), scenarioB: body(loanB, profileB), scenarioAName: target.scenarioAName, scenarioBName: target.scenarioBName, language: lang}
     void run('tool', async () => {
       try { setToolResult(await api(`/api/loans/${tool}`, payload)); setToolLocal(false) }
@@ -564,7 +568,7 @@ export default function App() {
           {report ? <>
             <div className="my-4 flex flex-wrap gap-1 rounded-xl bg-surface-track p-1">{reportTabs.slice(0, 3).map(([k, t]) => tab(k, reportTab, setReportTab, t))}<label className="sr-only" htmlFor="report-section">{tr('More report sections', 'أقسام التقرير الأخرى')}</label><select id="report-section" className="min-h-11 max-w-full rounded-lg bg-transparent px-2 text-sm font-extrabold text-muted" value={reportTabs.slice(3).some(([key]) => key === reportTab) ? reportTab : ''} onChange={e => setReportTab(e.target.value || 'overview')}><option value="">{tr('More', 'المزيد')}</option>{reportTabs.slice(3).map(([k,t]) => <option key={k} value={k}>{t}</option>)}</select></div>
             {busy === 'analysis' && <div className="mb-4">{loading(analysisExtras.includeAiNarrative ? tr('Analyzing and preparing AI advice… this can take up to 30 seconds.', 'جارٍ التحليل وإعداد النصيحة… قد يستغرق ذلك حتى 30 ثانية.') : undefined)}</div>}
-            <div key={reportTab} className="min-w-0 motion-safe:animate-arrive">{reportTab === 'overview' ? overview() : report[reportTab] ? <Result data={report[reportTab]} lang={lang}/> : <p className="rounded-xl bg-canvas p-4 text-sm text-muted">{tr('This section requires a connected report with the relevant options enabled.', 'يتطلب هذا القسم تقريراً متصلاً بالخادم مع تفعيل الخيارات المناسبة.')}</p>}</div>
+            <div key={reportTab} className="min-w-0 motion-safe:animate-arrive">{reportTab === 'overview' ? overview() : report[reportTab] ? <LazyResult data={report[reportTab]} lang={lang}/> : <p className="rounded-xl bg-canvas p-4 text-sm text-muted">{tr('This section requires a connected report with the relevant options enabled.', 'يتطلب هذا القسم تقريراً متصلاً بالخادم مع تفعيل الخيارات المناسبة.')}</p>}</div>
           </> : <div className="my-5 grid justify-items-center gap-3 rounded-2xl border border-dashed border-mint-border bg-canvas/70 px-5 py-9 text-center">
             {busy === 'analysis' ? loading(analysisExtras.includeAiNarrative ? tr('Analyzing and preparing AI advice… this can take up to 30 seconds.', 'جارٍ التحليل وإعداد النصيحة… قد يستغرق ذلك حتى 30 ثانية.') : undefined) : <>
               <span className="grid size-12 place-items-center rounded-2xl bg-mint text-accent"><Icon name="wallet" size={22}/></span>
@@ -595,7 +599,7 @@ export default function App() {
       {tool === 'monte-carlo' && advanceOptions()}
       {tool === 'debt-consolidation' && formBox(tr('Existing debts', 'الديون الحالية'), <>{debts.length === 0 && <p className="text-sm text-muted">{tr('No debts yet. Add at least one to compare offers.', 'لا توجد ديون بعد. أضف ديناً واحداً على الأقل لمقارنة العروض.')}</p>}{debts.map((debt, i) => <div key={i} className="space-y-2 border-b border-line pb-4"><Fields fields={[{key:'debtName',label:['Debt name','اسم الدين'],type:'text',required:true},{...loanFields[0],key:'remainingPrincipal',label:['Remaining principal','المبلغ المتبقي']},{...loanFields[0],key:'monthlyInstallment',label:['Monthly installment','القسط الشهري']},{...loanFields[1],key:'remainingMonths',label:['Remaining months','الأشهر المتبقية']},{...loanFields[6],key:'earlySettlementFeePercentage',max:25}]} values={debt} set={value => setDebts(debts.map((d,j) => i === j ? value : d))} lang={lang} errors={errors} prefix={`existingDebts[${i}].`}/><button className={button} type="button" onClick={() => setDebts(debts.filter((_, j) => i !== j))}>{tr('Remove debt', 'حذف الدين')}</button></div>)}<button type="button" className={button} onClick={() => setDebts([...debts, {...initialDebt}])}><Icon name="plus" size={16}/>{tr('Add debt', 'أضف ديناً')}</button></>)}
       <button className={primary} disabled={!!busy}>{busy === 'tool' && spinner}{tr('Calculate', 'احسب')}</button>
-    </form><section className={`${panel} min-w-0 space-y-4 p-5`}><h2 className="font-extrabold">{tr('Results', 'النتائج')}</h2>{busy === 'tool' ? loading() : toolResult ? <>{toolLocal && <p className="rounded-xl bg-mint p-3 text-sm font-bold text-accent">{tr('Local estimate, not a server result.', 'تقدير محلي، وليس نتيجة من الخادم.')}</p>}<Result data={toolResult} lang={lang}/></> : <p className="text-sm text-muted">{tr('Submit the inputs to see your results here.', 'أرسل المدخلات لعرض النتائج هنا.')}</p>}</section></div></>
+    </form><section className={`${panel} min-w-0 space-y-4 p-5`}><h2 className="font-extrabold">{tr('Results', 'النتائج')}</h2>{busy === 'tool' ? loading() : toolResult ? <>{toolLocal && <p className="rounded-xl bg-mint p-3 text-sm font-bold text-accent">{tr('Local estimate, not a server result.', 'تقدير محلي، وليس نتيجة من الخادم.')}</p>}<LazyResult data={toolResult} lang={lang}/></> : <p className="text-sm text-muted">{tr('Submit the inputs to see your results here.', 'أرسل المدخلات لعرض نتائجك هنا.')}</p>}</section></div></>
   }
 
   function marketView() {
@@ -793,9 +797,11 @@ export default function App() {
     </header>
     <main id="main-content" className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-6 lg:px-10 lg:py-7">
       {notice && <div role={notice.error ? 'alert' : 'status'} className={`mb-4 flex items-center justify-between gap-3 rounded-2xl border px-4 py-0.5 text-sm font-bold shadow-[0_6px_18px_var(--ll-card-shadow)] motion-safe:animate-pop-in ${notice.error ? 'border-danger-border bg-danger-bg text-danger-text' : 'border-mint-border bg-mint text-[var(--ll-accent-text)]'}`}><span>{notice.text}</span><button className="grid size-11 shrink-0 place-items-center rounded-lg" aria-label={tr('Dismiss message', 'إغلاق الرسالة')} onClick={() => setNotice(null)}><Icon name="cross" size={17}/></button></div>}
-      <div key={page} className={page === 'analyze' ? undefined : 'motion-safe:animate-arrive'}>
-        {page === 'analyze' ? analysisView() : page === 'tools' ? toolView() : page === 'market' ? marketView() : page === 'scenarios' ? savedView() : page === 'advisor' ? advisorView() : page === 'admin' ? adminView() : page === 'profile' ? profileView() : authView()}
-      </div>
+      <Suspense fallback={<div role="status" className="rounded-xl bg-mint-soft p-3 text-sm font-bold text-accent">{tr('Loading report tools…', 'جارٍ تحميل أدوات التقرير…')}</div>}>
+        <div key={page} className={page === 'analyze' ? undefined : 'motion-safe:animate-arrive'}>
+          {page === 'analyze' ? analysisView() : page === 'tools' ? toolView() : page === 'market' ? marketView() : page === 'scenarios' ? savedView() : page === 'advisor' ? advisorView() : page === 'admin' ? adminView() : page === 'profile' ? profileView() : authView()}
+        </div>
+      </Suspense>
     </main>
     {confirm && <Confirm title={tr('Delete this record?', 'حذف هذا السجل؟')} text={`${confirm.name} — ${tr('This action cannot be undone.', 'لا يمكن التراجع عن هذا الإجراء.')}`} lang={lang} dismiss={() => setConfirm(null)} action={() => {const {url} = confirm; setConfirm(null); void run('delete', async () => {await api(url, undefined, 'DELETE'); setAdminUser(null); await fetchAdmin(); setNotice({text:tr('Record deleted.', 'تم حذف السجل.'),error:false})})}}/>}
   </div>

@@ -12,8 +12,9 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("DefaultConnection") 
-                               ?? "Host=localhost;Port=5432;Database=loanlens_db;Username=superior;Password=postgres;";
+        var connectionString = configuration.GetConnectionString("DefaultConnection");
+        if (string.IsNullOrWhiteSpace(connectionString))
+            throw new InvalidOperationException("ConnectionStrings:DefaultConnection must be configured.");
 
         var dbProvider = configuration.GetValue<string>("DatabaseProvider") ?? "PostgreSQL";
 

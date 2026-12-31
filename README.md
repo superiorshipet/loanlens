@@ -252,6 +252,8 @@ dotnet build
 
 ### 3. Configure AI API Keys (Optional)
 ```bash
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=loanlens_db;Username=YOUR_USER;Password=YOUR_PASSWORD" --project src/LoanLens.Api
+dotnet user-secrets set "Jwt:Secret" "$(openssl rand -base64 64)" --project src/LoanLens.Api
 dotnet user-secrets set "AiAdvisor:GeminiApiKey" "YOUR_GEMINI_KEY" --project src/LoanLens.Api
 dotnet user-secrets set "AiAdvisor:GroqApiKey" "YOUR_GROQ_KEY" --project src/LoanLens.Api
 ```
@@ -260,7 +262,7 @@ dotnet user-secrets set "AiAdvisor:GroqApiKey" "YOUR_GROQ_KEY" --project src/Loa
 ```bash
 dotnet run --project src/LoanLens.Api
 ```
-The API automatically applies pending EF Core PostgreSQL migrations and seeds the default administrator account (`admin@loanlens.com` / `Admin@123456`).
+The API applies pending EF Core PostgreSQL migrations. Administrator seeding is opt-in: set `Admin:Email` and `Admin:Password` through user-secrets or environment variables before the first run. No default administrator password is created by the application.
 
 - **Interactive API Documentation (Scalar):** [http://localhost:5257/scalar/v1](http://localhost:5257/scalar/v1)
 - **Health Check Endpoint:** [http://localhost:5257/healthz](http://localhost:5257/healthz)

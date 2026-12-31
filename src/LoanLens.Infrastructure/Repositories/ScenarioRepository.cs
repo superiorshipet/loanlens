@@ -58,7 +58,12 @@ public class ScenarioRepository : IScenarioRepository
 
         if (!isAdmin && userId.HasValue)
         {
-            query = query.Where(e => e.UserId == userId || e.UserId == null);
+            query = query.Where(e => e.UserId == userId);
+        }
+        else if (!isAdmin)
+        {
+            // Anonymous users may only open scenarios that were explicitly saved anonymously.
+            query = query.Where(e => e.UserId == null);
         }
 
         var entity = await query.FirstOrDefaultAsync(cancellationToken);
@@ -99,6 +104,9 @@ public class ScenarioRepository : IScenarioRepository
 
     public async Task<bool> DeleteScenarioAsync(Guid id, Guid? userId = null, bool isAdmin = false, CancellationToken cancellationToken = default)
     {
+        if (!isAdmin && !userId.HasValue)
+            return false;
+
         var query = _db.SavedScenarios.Where(e => e.Id == id);
         if (!isAdmin && userId.HasValue)
         {

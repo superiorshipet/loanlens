@@ -10,6 +10,7 @@ services:
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
       - ConnectionStrings__DefaultConnection=Data Source=/app/data/loanlens.db
+      - Jwt__Secret=${JWT_SECRET:?Set JWT_SECRET to a long random value}
       - AiAdvisor__Provider=Gemini
       - AiAdvisor__GeminiApiKey=${GEMINI_API_KEY:-}
       - AiAdvisor__GroqApiKey=${GROQ_API_KEY:-}

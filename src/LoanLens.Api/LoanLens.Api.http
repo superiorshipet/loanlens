@@ -132,8 +132,8 @@ POST {{Host}}/api/v1/auth/login
 Content-Type: application/json
 
 {
-  "email": "admin@loanlens.com",
-  "password": "Admin@123456"
+  "email": "{{AdminEmail}}",
+  "password": "{{AdminPassword}}"
 }
 
 ### 12. Get Current Authenticated User Profile
@@ -182,5 +182,4 @@ Accept: application/json
 POST {{Host}}/api/v1/market-rates/refresh
 Authorization: Bearer {{authToken}}
 Accept: application/json
-
 
